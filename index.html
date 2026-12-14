@@ -19,7 +19,7 @@
       --primary-blue: #536f8a;
       --secondary-red: #a75d5d;
       --highlight-high: #4f8064;
-      --highlight-low: #b37b48;
+      --highlight-low: #b39b43;
     }
     * { box-sizing: border-box; }
     body { margin: 0; line-height: 1.55; }
@@ -39,6 +39,8 @@
     .legend-item { display: inline-flex; align-items: center; gap: .38rem; }
     .swatch { width: .65rem; height: .65rem; border-radius: 50%; background: var(--primary-blue); }
     .swatch.mean { background: var(--secondary-red); }
+    .swatch.high { background: var(--highlight-high); }
+    .swatch.low { background: var(--highlight-low); }
     .city-list { display: grid; gap: .22rem; margin: 0; padding: 0; list-style: none; }
     .city-row { display: grid; grid-template-columns: minmax(7.5rem, 10rem) minmax(3rem, 1fr) minmax(5.4rem, auto); align-items: center; gap: .7rem; min-height: 1.65rem; }
     .city-name { color: #324a56; font-size: .78rem; line-height: 1.2; }
@@ -104,7 +106,7 @@
     .interactive-row .city-name { font-size: .73rem; }
     .interactive-track { height: .6rem; overflow: hidden; border-radius: 99px; background: #edf2f0; }
     .interactive-bar { display: block; height: 100%; border-radius: inherit; background: var(--primary-blue); }
-    .interactive-row.winner .interactive-bar { background: var(--highlight-low); }
+    .interactive-row.winner .interactive-bar { background: var(--highlight-high); }
     .interactive-value, .interactive-count { color: var(--ink); font-size: .7rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
     .interactive-value { font-weight: 750; }
     .interactive-count { color: var(--muted); }
@@ -484,18 +486,18 @@
     function drawRankChart(entries) {
       const allRanks = rankCities(entries, "mean");
       const validRanks = rankCities(entries, "validMean");
-      const changed = entries
-        .filter((entry) => allRanks.get(entry.city) !== validRanks.get(entry.city))
-        .sort((a, b) => allRanks.get(a.city) - allRanks.get(b.city));
-      const changes = changed.map((entry) => {
+      const changes = [...entries]
+        .sort((a, b) => allRanks.get(a.city) - allRanks.get(b.city) || a.city.localeCompare(b.city))
+        .map((entry) => {
         const all = allRanks.get(entry.city);
         const valid = validRanks.get(entry.city);
+        if (all === valid) return `<strong>${entry.city}, ${entry.state}</strong> unchanged (rank ${all})`;
         const direction = valid < all ? "up" : "down";
         const moved = Math.abs(all - valid);
         const rankWord = moved === 1 ? "rank" : "ranks";
         return `<strong>${entry.city}, ${entry.state}</strong> moved <span class="rank-${direction}">${direction} ${moved} ${rankWord}</span> (rank ${all} to ${valid})`;
       });
-      const changedText = changes.length ? `Cities that changed rank: ${changes.join("; ")}` : "No cities changed rank";
+      const changedText = `City rank changes: ${changes.join("; ")}`;
       const { section, chart } = makeSection(
         "Q3",
         "How do mean price rankings change when extreme prices are excluded?",
@@ -701,6 +703,10 @@
         "Median days from listing to contract by campus area",
         "days-chart",
       );
+      const legend = document.createElement("div");
+      legend.className = "legend";
+      legend.innerHTML = '<span class="legend-item"><i class="swatch high" aria-hidden="true"></i>Green: slowest (highest median)</span><span class="legend-item"><i class="swatch low" aria-hidden="true"></i>Yellow: fastest (lowest median)</span>';
+      chart.append(legend);
       const list = document.createElement("ol");
       list.className = "city-list";
       list.setAttribute("aria-label", "Campus area median days on market, slowest to fastest");
@@ -734,7 +740,7 @@
       chart.append(axis);
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "Days on market is contract_date minus list_date; rows missing either date are excluded. Campus medians are ordered slowest to fastest; the slowest is green and fastest orange.";
+      note.textContent = "Days on market is contract_date minus list_date; rows missing either date are excluded. Campus medians are ordered slowest to fastest.";
       chart.append(note);
       return section;
     }
@@ -759,6 +765,10 @@
         "Annual property tax as a share of eligible sale prices",
         "tax-chart",
       );
+      const legend = document.createElement("div");
+      legend.className = "legend";
+      legend.innerHTML = '<span class="legend-item"><i class="swatch high" aria-hidden="true"></i>Green: highest tax burden</span><span class="legend-item"><i class="swatch low" aria-hidden="true"></i>Yellow: lowest tax burden</span>';
+      chart.append(legend);
       const list = document.createElement("ol");
       list.className = "city-list";
       list.setAttribute("aria-label", "Campus area annual property tax totals as a percent of sale price, highest to lowest");
@@ -792,7 +802,7 @@
       chart.append(axis);
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "Includes sale prices from $10,000 to $5,000,000, inclusive, and annual tax greater than $0 but less than 10% of sale price. Bars show total eligible tax divided by total eligible sale prices, ordered highest to lowest (green highest, orange lowest).";
+      note.textContent = "Includes sale prices from $10,000 to $5,000,000, inclusive, and annual tax greater than $0 but less than 10% of sale price. Bars show total eligible tax divided by total eligible sale prices, ordered highest to lowest.";
       chart.append(note);
       return section;
     }
@@ -915,7 +925,7 @@
         renderInteractiveRows(chart, cityResults, "Median price", "price", "No sales");
         const note = document.createElement("p");
         note.className = "note";
-        note.textContent = "Exactly the selected bedroom count and valid prices ($10,000–$5,000,000, inclusive); bars show city medians ordered lowest to highest, with sales count shown and the lowest highlighted orange.";
+        note.textContent = "Exactly the selected bedroom count and valid prices ($10,000–$5,000,000, inclusive); bars show city medians ordered lowest to highest, with sales count shown and the lowest highlighted green.";
         chart.append(note);
       };
       select.addEventListener("change", update);
@@ -993,7 +1003,7 @@
         renderInteractiveRows(chart, cityResults, "Median days", "days", "No sales");
         const note = document.createElement("p");
         note.className = "note";
-        note.textContent = "Range endpoints are included and intersected with valid prices ($10,000–$5,000,000); rows need both dates. City medians are ordered shortest to longest, with sales used shown and the shortest highlighted orange.";
+        note.textContent = "Range endpoints are included and intersected with valid prices ($10,000–$5,000,000); rows need both dates. City medians are ordered shortest to longest, with sales used shown and the shortest highlighted green.";
         chart.append(note);
       };
       minInput.addEventListener("input", update);
