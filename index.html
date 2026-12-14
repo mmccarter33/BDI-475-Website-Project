@@ -70,8 +70,8 @@
     .slope-chart .slope-link { stroke: var(--primary-blue); stroke-width: 1.5; opacity: .3; }
     .slope-chart .all-point { fill: var(--primary-blue); }
     .slope-chart .valid-point { fill: var(--secondary-red); }
-    .rank-up { color: var(--highlight-high); }
-    .rank-down { color: var(--secondary-red); }
+    .slope-chart .rank-up { fill: var(--highlight-high); font-weight: 750; }
+    .slope-chart .rank-down { fill: var(--secondary-red); font-weight: 750; }
     .year-row, .year-labels { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(4rem, 1fr) minmax(5.7rem, auto) minmax(5.7rem, auto) minmax(4.5rem, auto); align-items: center; gap: .55rem; }
     .year-row { min-height: 2rem; }
     .year-row .city-name { font-size: .74rem; }
@@ -486,18 +486,18 @@
     function drawRankChart(entries) {
       const allRanks = rankCities(entries, "mean");
       const validRanks = rankCities(entries, "validMean");
-      const changes = [...entries]
-        .sort((a, b) => allRanks.get(a.city) - allRanks.get(b.city) || a.city.localeCompare(b.city))
-        .map((entry) => {
+      const changed = entries
+        .filter((entry) => allRanks.get(entry.city) !== validRanks.get(entry.city))
+        .sort((a, b) => allRanks.get(a.city) - allRanks.get(b.city));
+      const changes = changed.map((entry) => {
         const all = allRanks.get(entry.city);
         const valid = validRanks.get(entry.city);
-        if (all === valid) return `<strong>${entry.city}, ${entry.state}</strong> unchanged (rank ${all})`;
         const direction = valid < all ? "up" : "down";
         const moved = Math.abs(all - valid);
-        const rankWord = moved === 1 ? "rank" : "ranks";
-        return `<strong>${entry.city}, ${entry.state}</strong> moved <span class="rank-${direction}">${direction} ${moved} ${rankWord}</span> (rank ${all} to ${valid})`;
+        const rankWord = moved === 1 ? "position" : "positions";
+        return `${entry.city}, ${entry.state}: rank ${all} to ${valid} (${direction} ${moved} ${rankWord})`;
       });
-      const changedText = `City rank changes: ${changes.join("; ")}`;
+      const changedText = changes.length ? changes.join("; ") : "No cities change rank";
       const { section, chart } = makeSection(
         "Q3",
         "How do mean price rankings change when extreme prices are excluded?",
@@ -588,13 +588,29 @@
         rightLabel.setAttribute("x", String(rightX + 18));
         rightLabel.setAttribute("y", String(yValid + 4));
         rightLabel.textContent = `#${validRank}  ${entry.city}, ${entry.state}`;
+        const movement = allRank - validRank;
+        const moveCount = Math.abs(movement);
+        const arrow = movement > 0 ? "↑" : (movement < 0 ? "↓" : "→");
+        const movementClass = movement > 0 ? "rank-up" : (movement < 0 ? "rank-down" : "rank-still");
+        const rankWord = moveCount === 1 ? "rank" : "ranks";
+        const movementLabel = document.createElementNS(ns, "tspan");
+        movementLabel.classList.add(movementClass);
+        movementLabel.textContent = `  ${arrow} ${moveCount} ${rankWord}`;
+        rightLabel.append(movementLabel);
+        const title = document.createElementNS(ns, "title");
+        title.textContent = movement > 0
+          ? `${entry.city}, ${entry.state} moved up ${moveCount} ${rankWord}, from rank ${allRank} to ${validRank}`
+          : (movement < 0
+            ? `${entry.city}, ${entry.state} moved down ${moveCount} ${rankWord}, from rank ${allRank} to ${validRank}`
+            : `${entry.city}, ${entry.state} did not change rank (${validRank})`);
+        rightLabel.append(title);
         svg.append(link, allPoint, validPoint, leftLabel, rightLabel);
       });
       wrap.append(svg);
       chart.append(wrap);
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "Slope connects each city's mean-price rank across both scopes. Rank 1 is highest. The second rank uses sale prices from $10,000 to $5,000,000, inclusive; the all-rows rank includes prices outside that range.";
+      note.textContent = "Rank 1 is highest. Right-side labels show each valid-price rank and its movement from the all-rows rank; green arrows point up and red arrows point down. Valid prices are $10,000–$5,000,000, inclusive.";
       chart.append(note);
       return section;
     }
