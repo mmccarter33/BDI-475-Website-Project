@@ -88,6 +88,20 @@
     .tax-row.lowest .tax-bar { background: var(--teal); }
     .axis.dom-axis, .axis.tax-axis { margin-left: 15.8rem; margin-right: 5rem; }
     .axis.tax-axis { margin-right: 4.5rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: .75rem 1rem; margin: 0 0 1rem; }
+    .control-label { display: grid; gap: .25rem; color: #354d59; font-size: .75rem; font-weight: 700; }
+    .control-label input, .control-label select { width: 11rem; max-width: 100%; min-height: 2.4rem; padding: .45rem .6rem; border: 1px solid #aebbb7; border-radius: .4rem; background: white; color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+    .interactive-labels, .interactive-row { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(3rem, 1fr) minmax(5.5rem, auto) minmax(4.2rem, auto); align-items: center; gap: .55rem; }
+    .interactive-labels { margin: 0 0 .3rem; color: #71828a; font-size: .66rem; font-weight: 700; }
+    .interactive-row { min-height: 1.75rem; }
+    .interactive-row .city-name { font-size: .73rem; }
+    .interactive-track { height: .6rem; overflow: hidden; border-radius: 99px; background: #edf2f0; }
+    .interactive-bar { display: block; height: 100%; border-radius: inherit; background: var(--teal); }
+    .interactive-row.winner .interactive-bar { background: var(--orange); }
+    .interactive-value, .interactive-count { color: var(--ink); font-size: .7rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+    .interactive-value { font-weight: 750; }
+    .interactive-count { color: var(--muted); }
+    .interactive-axis { margin: .35rem 4.7rem 0 12.6rem; }
     .note { margin: .8rem 0 0; color: #71828a; font-size: .73rem; }
     .error { padding: 1rem; border: 1px solid #d94838; border-radius: .6rem; background: #fff4f2; color: #7a251b; }
     footer { padding: 1.2rem 0 2.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
@@ -117,6 +131,12 @@
       .dom-row .city-name, .tax-row .city-name { font-size: .64rem; }
       .dom-row .city-value, .tax-row .city-value { font-size: .64rem; }
       .axis.dom-axis, .axis.tax-axis { margin-left: 5.25rem; margin-right: 3.5rem; }
+      .control-label input, .control-label select { width: min(11rem, 42vw); }
+      .interactive-labels, .interactive-row { grid-template-columns: minmax(5rem, 6.3rem) minmax(1.2rem, 1fr) minmax(4.4rem, auto) minmax(3rem, auto); gap: .25rem; }
+      .interactive-row .city-name { font-size: .63rem; }
+      .interactive-value, .interactive-count { font-size: .61rem; }
+      .interactive-labels { font-size: .57rem; }
+      .interactive-axis { margin-left: 6.6rem; margin-right: 3.2rem; }
     }
     @media (prefers-reduced-motion: no-preference) {
       .bar { transition: width .35s ease; }
@@ -135,7 +155,7 @@
   </main>
   <footer>
     <p>Source: College-town home sales dataset, version 1.0 (2026), collected March 2026. The row key is listing_id; repeated street addresses are kept.</p>
-    <p>Q1, Q4 and Q6 use valid sale prices ($10,000–$5,000,000, inclusive). Q2 and Q3's all-rows ranking include prices outside that range. Q4 assigns year from sale_date; Q5 uses rows with both list_date and contract_date.</p>
+    <p>Q1, Q4, Q6, Q7 and Q8 use valid sale prices ($10,000–$5,000,000, inclusive). Q2 and Q3's all-rows ranking include prices outside that range. Q4 assigns year from sale_date; Q5 and Q8 use rows with both list_date and contract_date.</p>
   </footer>
   <script>
     const report = document.querySelector("#report");
@@ -200,8 +220,10 @@
       const listDateIndex = headers.indexOf("list_date");
       const contractDateIndex = headers.indexOf("contract_date");
       const taxIndex = headers.indexOf("tax_annual_amount");
+      const bedsIndex = headers.indexOf("beds");
       const cities = new Map();
       const campuses = new Map();
+      const sales = [];
 
       rows.forEach((row) => {
         if (!row[cityIndex] || !row[priceIndex]) return;
@@ -209,6 +231,16 @@
         if (!cities.has(city)) cities.set(city, { city, state: row[stateIndex], prices: [], validPrices: [] });
         const price = Number(row[priceIndex]);
         if (!Number.isFinite(price)) return;
+        const beds = Number(row[bedsIndex]);
+        const listDate = row[listDateIndex];
+        const contractDate = row[contractDateIndex];
+        let daysOnMarket = null;
+        if (listDate && contractDate) {
+          const listed = Date.parse(`${listDate}T00:00:00Z`);
+          const contracted = Date.parse(`${contractDate}T00:00:00Z`);
+          if (Number.isFinite(listed) && Number.isFinite(contracted)) daysOnMarket = (contracted - listed) / 86400000;
+        }
+        sales.push({ city, state: row[stateIndex], price, beds, daysOnMarket });
         const entry = cities.get(city);
         entry.prices.push(price);
         const isValidPrice = price >= 10000 && price <= 5000000;
@@ -220,11 +252,7 @@
         }
         const campus = campuses.get(university);
 
-        if (row[listDateIndex] && row[contractDateIndex]) {
-          const listed = Date.parse(`${row[listDateIndex]}T00:00:00Z`);
-          const contracted = Date.parse(`${row[contractDateIndex]}T00:00:00Z`);
-          if (Number.isFinite(listed) && Number.isFinite(contracted)) campus.daysOnMarket.push((contracted - listed) / 86400000);
-        }
+        if (daysOnMarket !== null) campus.daysOnMarket.push(daysOnMarket);
 
         const year = row[saleDateIndex]?.slice(0, 4);
         if (isValidPrice && (year === "2024" || year === "2025") && university) {
@@ -256,7 +284,7 @@
           gap: (mean - allMedian) / allMedian * 100,
         };
       });
-      return { cities: cityResults, campuses: [...campuses.values()] };
+      return { cities: cityResults, campuses: [...campuses.values()], sales };
     }
 
     function makeSection(tag, title, answer, chartTitle, className) {
@@ -276,7 +304,7 @@
       const chart = document.createElement("div");
       chart.className = className;
       section.append(label, heading, paragraph, chartHeading, chart);
-      return { section, chart };
+      return { section, chart, paragraph };
     }
 
     function drawMedianChart(entries, overallMedian) {
@@ -686,13 +714,218 @@
       return section;
     }
 
+    function addInteractiveControls(section, controls) {
+      controls.className = "controls";
+      section.insertBefore(controls, section.querySelector(".chart-title"));
+    }
+
+    function renderInteractiveRows(chart, cities, valueLabel, valueType, emptyLabel) {
+      const available = cities.filter((entry) => entry.median !== null);
+      const lowest = available.length ? Math.min(...available.map((entry) => entry.median)) : null;
+      const maximum = available.length ? Math.max(...available.map((entry) => entry.median)) : 0;
+      const labels = document.createElement("div");
+      labels.className = "interactive-labels";
+      labels.setAttribute("aria-hidden", "true");
+      labels.innerHTML = `<span>City</span><span></span><span>${valueLabel}</span><span>Sales</span>`;
+      chart.append(labels);
+
+      const list = document.createElement("ol");
+      list.className = "city-list";
+      list.setAttribute("aria-label", `${valueLabel} and sale count by city`);
+      const sorted = [...cities].sort((a, b) => {
+        if (a.median === null) return b.median === null ? a.city.localeCompare(b.city) : 1;
+        if (b.median === null) return -1;
+        return a.median - b.median || a.city.localeCompare(b.city);
+      });
+      sorted.forEach((entry) => {
+        const row = document.createElement("li");
+        row.className = `interactive-row${entry.median !== null && entry.median === lowest ? " winner" : ""}`;
+        const city = document.createElement("span");
+        city.className = "city-name";
+        city.textContent = `${entry.city}, ${entry.state}`;
+        const track = document.createElement("span");
+        track.className = "interactive-track";
+        track.setAttribute("aria-hidden", "true");
+        const bar = document.createElement("span");
+        bar.className = "interactive-bar";
+        bar.style.width = entry.median === null || maximum === 0 ? "0%" : `${entry.median / maximum * 100}%`;
+        track.append(bar);
+        const value = document.createElement("span");
+        value.className = "interactive-value";
+        value.textContent = entry.median === null
+          ? emptyLabel
+          : (valueType === "price" ? formatPrice(entry.median) : `${oneDecimal.format(entry.median)} days`);
+        const count = document.createElement("span");
+        count.className = "interactive-count";
+        count.textContent = `${entry.count} ${entry.count === 1 ? "sale" : "sales"}`;
+        row.append(city, track, value, count);
+        list.append(row);
+      });
+      chart.append(list);
+
+      const axis = document.createElement("div");
+      axis.className = "axis interactive-axis";
+      axis.setAttribute("aria-hidden", "true");
+      const maxLabel = maximum === 0 ? "0" : (valueType === "price" ? formatPrice(maximum) : `${oneDecimal.format(maximum)} days`);
+      axis.innerHTML = `<span>0</span><span>${maxLabel}</span>`;
+      chart.append(axis);
+    }
+
+    function drawBedroomChart(sales, cityEntries) {
+      const bedroomCounts = new Map();
+      sales.forEach((sale) => {
+        if (sale.price >= 10000 && sale.price <= 5000000 && Number.isFinite(sale.beds)) {
+          bedroomCounts.set(sale.beds, (bedroomCounts.get(sale.beds) ?? 0) + 1);
+        }
+      });
+      const bedroomOptions = [...new Set(sales.map((sale) => sale.beds).filter(Number.isFinite))].sort((a, b) => a - b);
+      const defaultBeds = bedroomOptions.reduce((best, beds) => (bedroomCounts.get(beds) ?? 0) > (bedroomCounts.get(best) ?? 0) ? beds : best, bedroomOptions[0]);
+      const { section, chart, paragraph } = makeSection(
+        "Q7",
+        "For a selected bedroom count, which city has the lowest median sale price?",
+        "",
+        "Median sale price and sales by city",
+        "interactive-chart",
+      );
+      const controls = document.createElement("div");
+      const label = document.createElement("label");
+      label.className = "control-label";
+      label.textContent = "Bedrooms (exactly)";
+      const select = document.createElement("select");
+      select.id = "q7-bedroom-count";
+      select.setAttribute("aria-label", "Select an exact bedroom count for Q7");
+      bedroomOptions.forEach((beds) => {
+        const option = document.createElement("option");
+        option.value = String(beds);
+        option.textContent = `${beds} ${beds === 1 ? "bedroom" : "bedrooms"}`;
+        if (beds === defaultBeds) option.selected = true;
+        select.append(option);
+      });
+      label.append(select);
+      controls.append(label);
+      addInteractiveControls(section, controls);
+
+      const update = () => {
+        const selectedBeds = Number(select.value);
+        const grouped = new Map(cityEntries.map((entry) => [entry.city, { city: entry.city, state: entry.state, prices: [], count: 0 }]));
+        sales.forEach((sale) => {
+          if (sale.beds === selectedBeds && sale.price >= 10000 && sale.price <= 5000000) {
+            const entry = grouped.get(sale.city);
+            entry.prices.push(sale.price);
+            entry.count += 1;
+          }
+        });
+        const cityResults = [...grouped.values()].map((entry) => ({
+          ...entry,
+          median: entry.count ? median(entry.prices) : null,
+        }));
+        const available = cityResults.filter((entry) => entry.median !== null);
+        const lowest = available.length ? Math.min(...available.map((entry) => entry.median)) : null;
+        const winners = available.filter((entry) => entry.median === lowest);
+        if (winners.length) {
+          const names = winners.map((entry) => `${entry.city}, ${entry.state} (${entry.count} ${entry.count === 1 ? "sale" : "sales"})`).join("; ");
+          paragraph.innerHTML = `For exactly <strong>${selectedBeds} ${selectedBeds === 1 ? "bedroom" : "bedrooms"}</strong>, the lowest median is <strong>${formatPrice(lowest)}</strong>: ${names}. All cities are shown; the chart and answer use only valid sale prices ($10,000–$5,000,000, inclusive).`;
+        } else {
+          paragraph.innerHTML = `No cities have sales with exactly <strong>${selectedBeds} ${selectedBeds === 1 ? "bedroom" : "bedrooms"}</strong> after applying the valid-price rule ($10,000–$5,000,000, inclusive).`;
+        }
+        chart.replaceChildren();
+        renderInteractiveRows(chart, cityResults, "Median price", "price", "No sales");
+        const note = document.createElement("p");
+        note.className = "note";
+        note.textContent = "Every city is listed. Sales count includes only the selected bedroom count and valid prices; repeated street addresses remain separate sales.";
+        chart.append(note);
+      };
+      select.addEventListener("change", update);
+      update();
+      return section;
+    }
+
+    function drawPriceRangeDaysChart(sales, cityEntries) {
+      const { section, chart, paragraph } = makeSection(
+        "Q8",
+        "For a selected price range, which city has the shortest median days on market?",
+        "",
+        "Median days on market and sales used by city",
+        "interactive-chart",
+      );
+      const controls = document.createElement("div");
+      const minLabel = document.createElement("label");
+      minLabel.className = "control-label";
+      minLabel.textContent = "Minimum price ($), inclusive";
+      const minInput = document.createElement("input");
+      minInput.id = "q8-min-price";
+      minInput.type = "number";
+      minInput.step = "any";
+      minInput.inputMode = "decimal";
+      minInput.value = "10000";
+      minInput.setAttribute("aria-label", "Minimum sale price for Q8, inclusive");
+      minLabel.append(minInput);
+      const maxLabel = document.createElement("label");
+      maxLabel.className = "control-label";
+      maxLabel.textContent = "Maximum price ($), inclusive";
+      const maxInput = document.createElement("input");
+      maxInput.id = "q8-max-price";
+      maxInput.type = "number";
+      maxInput.step = "any";
+      maxInput.inputMode = "decimal";
+      maxInput.value = "5000000";
+      maxInput.setAttribute("aria-label", "Maximum sale price for Q8, inclusive");
+      maxLabel.append(maxInput);
+      controls.append(minLabel, maxLabel);
+      addInteractiveControls(section, controls);
+
+      const update = () => {
+        const requestedMin = minInput.value.trim() === "" ? Number.NEGATIVE_INFINITY : Number(minInput.value);
+        const requestedMax = maxInput.value.trim() === "" ? Number.POSITIVE_INFINITY : Number(maxInput.value);
+        const lower = Math.max(10000, requestedMin);
+        const upper = Math.min(5000000, requestedMax);
+        const grouped = new Map(cityEntries.map((entry) => [entry.city, { city: entry.city, state: entry.state, days: [], count: 0 }]));
+        if (lower <= upper) {
+          sales.forEach((sale) => {
+            if (sale.price >= lower && sale.price <= upper && sale.daysOnMarket !== null) {
+              const entry = grouped.get(sale.city);
+              entry.days.push(sale.daysOnMarket);
+              entry.count += 1;
+            }
+          });
+        }
+        const cityResults = [...grouped.values()].map((entry) => ({
+          city: entry.city,
+          state: entry.state,
+          count: entry.count,
+          median: entry.count ? median(entry.days) : null,
+        }));
+        const available = cityResults.filter((entry) => entry.median !== null);
+        const shortest = available.length ? Math.min(...available.map((entry) => entry.median)) : null;
+        const winners = available.filter((entry) => entry.median === shortest);
+        const requestedMinText = Number.isFinite(requestedMin) ? formatPrice(requestedMin) : "no minimum";
+        const requestedMaxText = Number.isFinite(requestedMax) ? formatPrice(requestedMax) : "no maximum";
+        if (winners.length) {
+          const names = winners.map((entry) => `${entry.city}, ${entry.state} (${entry.count} ${entry.count === 1 ? "sale" : "sales"})`).join("; ");
+          paragraph.innerHTML = `For the selected range <strong>${requestedMinText} to ${requestedMaxText}, inclusive</strong>, the shortest median is <strong>${oneDecimal.format(shortest)} days</strong>: ${names}. The valid-price rule still caps counted sales at $10,000–$5,000,000, and rows without both dates are excluded.`;
+        } else {
+          paragraph.innerHTML = `No sales with both dates fit the selected range <strong>${requestedMinText} to ${requestedMaxText}</strong> after applying the valid-price cap of $10,000–$5,000,000, inclusive.`;
+        }
+        chart.replaceChildren();
+        renderInteractiveRows(chart, cityResults, "Median days", "days", "No sales");
+        const note = document.createElement("p");
+        note.className = "note";
+        note.textContent = "The range endpoints are included. Sales used for each city have a valid sale price in the selected range and both list_date and contract_date.";
+        chart.append(note);
+      };
+      minInput.addEventListener("input", update);
+      maxInput.addEventListener("input", update);
+      update();
+      return section;
+    }
+
     fetch("data/college_town_home_sales.csv")
       .then((response) => {
         if (!response.ok) throw new Error("The home sales data could not be loaded.");
         return response.text();
       })
       .then((csvText) => {
-        const { cities, campuses } = groupPrices(csvText);
+        const { cities, campuses, sales } = groupPrices(csvText);
         const q1Cities = cities.filter((entry) => entry.validCount > 0);
         const overallValidMedian = median(cities.flatMap((entry) => entry.validPrices ?? []));
         report.replaceChildren(
@@ -702,6 +935,8 @@
           drawCampusChart(campuses),
           drawDaysOnMarketChart(campuses),
           drawTaxShareChart(campuses),
+          drawBedroomChart(sales, cities),
+          drawPriceRangeDaysChart(sales, cities),
         );
         report.setAttribute("aria-busy", "false");
       })
