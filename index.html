@@ -77,6 +77,17 @@
     .change-value.negative { color: #ad431b; }
     .campus-labels { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(5rem, 1fr) minmax(5.9rem, auto) minmax(5.9rem, auto) minmax(4.4rem, auto); gap: .65rem; margin: 0 0 .3rem; color: #71828a; font-size: .66rem; font-weight: 700; text-align: right; }
     .campus-labels span:first-child, .campus-labels span:nth-child(2) { text-align: left; }
+    .dom-row { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(5rem, 1fr) minmax(5rem, auto); align-items: center; gap: .65rem; min-height: 1.8rem; }
+    .dom-track, .tax-track { height: .62rem; overflow: hidden; border-radius: 99px; background: #edf2f0; }
+    .dom-bar { display: block; height: 100%; border-radius: inherit; background: #547d9a; }
+    .dom-row.slowest .dom-bar { background: var(--orange); }
+    .dom-row.fastest .dom-bar { background: var(--teal); }
+    .tax-row { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(5rem, 1fr) minmax(4.2rem, auto); align-items: center; gap: .65rem; min-height: 1.8rem; }
+    .tax-bar { display: block; height: 100%; border-radius: inherit; background: #6d7d98; }
+    .tax-row.highest .tax-bar { background: var(--orange); }
+    .tax-row.lowest .tax-bar { background: var(--teal); }
+    .axis.dom-axis, .axis.tax-axis { margin-left: 15.8rem; margin-right: 5rem; }
+    .axis.tax-axis { margin-right: 4.5rem; }
     .note { margin: .8rem 0 0; color: #71828a; font-size: .73rem; }
     .error { padding: 1rem; border: 1px solid #d94838; border-radius: .6rem; background: #fff4f2; color: #7a251b; }
     footer { padding: 1.2rem 0 2.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
@@ -101,6 +112,11 @@
       .campus-row .price-value, .change-value { font-size: .61rem; }
       .campus-labels { font-size: .55rem; }
       .axis.campus-axis { margin-left: 5.25rem; margin-right: 9.9rem; }
+      .dom-row { grid-template-columns: minmax(5rem, 6.3rem) minmax(1.25rem, 1fr) minmax(3.5rem, auto); gap: .25rem; }
+      .tax-row { grid-template-columns: minmax(5rem, 6.3rem) minmax(1.25rem, 1fr) minmax(3rem, auto); gap: .25rem; }
+      .dom-row .city-name, .tax-row .city-name { font-size: .64rem; }
+      .dom-row .city-value, .tax-row .city-value { font-size: .64rem; }
+      .axis.dom-axis, .axis.tax-axis { margin-left: 5.25rem; margin-right: 3.5rem; }
     }
     @media (prefers-reduced-motion: no-preference) {
       .bar { transition: width .35s ease; }
@@ -119,12 +135,12 @@
   </main>
   <footer>
     <p>Source: College-town home sales dataset, version 1.0 (2026), collected March 2026. The row key is listing_id; repeated street addresses are kept.</p>
-    <p>Q1 and Q4 use sales priced from $10,000 through $5,000,000, inclusive. Q2 and Q3's all-rows ranking include prices outside that range. Q4 assigns year from sale_date.</p>
+    <p>Q1, Q4 and Q6 use valid sale prices ($10,000–$5,000,000, inclusive). Q2 and Q3's all-rows ranking include prices outside that range. Q4 assigns year from sale_date; Q5 uses rows with both list_date and contract_date.</p>
   </footer>
   <script>
     const report = document.querySelector("#report");
     const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-    const oneDecimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+    const oneDecimal = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
     function formatPrice(value) {
       return dollars.format(Math.round(value));
@@ -181,6 +197,9 @@
       const priceIndex = headers.indexOf("sale_price");
       const campusIndex = headers.indexOf("university");
       const saleDateIndex = headers.indexOf("sale_date");
+      const listDateIndex = headers.indexOf("list_date");
+      const contractDateIndex = headers.indexOf("contract_date");
+      const taxIndex = headers.indexOf("tax_annual_amount");
       const cities = new Map();
       const campuses = new Map();
 
@@ -195,11 +214,27 @@
         const isValidPrice = price >= 10000 && price <= 5000000;
         if (isValidPrice) entry.validPrices.push(price);
 
-        const year = row[saleDateIndex]?.slice(0, 4);
         const university = row[campusIndex];
+        if (!campuses.has(university)) {
+          campuses.set(university, { university, "2024": [], "2025": [], daysOnMarket: [], taxTotal: 0, taxEligibleSaleTotal: 0 });
+        }
+        const campus = campuses.get(university);
+
+        if (row[listDateIndex] && row[contractDateIndex]) {
+          const listed = Date.parse(`${row[listDateIndex]}T00:00:00Z`);
+          const contracted = Date.parse(`${row[contractDateIndex]}T00:00:00Z`);
+          if (Number.isFinite(listed) && Number.isFinite(contracted)) campus.daysOnMarket.push((contracted - listed) / 86400000);
+        }
+
+        const year = row[saleDateIndex]?.slice(0, 4);
         if (isValidPrice && (year === "2024" || year === "2025") && university) {
-          if (!campuses.has(university)) campuses.set(university, { university, 2024: [], 2025: [] });
-          campuses.get(university)[year].push(price);
+          campus[year].push(price);
+        }
+
+        const annualTax = Number(row[taxIndex]);
+        if (isValidPrice && annualTax > 0 && annualTax < price * 0.1) {
+          campus.taxTotal += annualTax;
+          campus.taxEligibleSaleTotal += price;
         }
       });
 
@@ -541,6 +576,116 @@
       return section;
     }
 
+    function drawDaysOnMarketChart(campuses) {
+      const results = campuses.map((entry) => ({
+        university: entry.university,
+        medianDays: median(entry.daysOnMarket),
+      })).sort((a, b) => b.medianDays - a.medianDays || a.university.localeCompare(b.university));
+      const highest = results[0].medianDays;
+      const lowest = results[results.length - 1].medianDays;
+      const slowest = results.filter((entry) => entry.medianDays === highest);
+      const fastest = results.filter((entry) => entry.medianDays === lowest);
+      const slowestNames = slowest.map((entry) => entry.university).join(" and ");
+      const fastestNames = fastest.map((entry) => entry.university).join(", ");
+      const { section, chart } = makeSection(
+        "Q5",
+        "Which campus areas have the slowest and fastest days on market?",
+        `<strong>${slowestNames}</strong> is slowest, with a median of <strong>${oneDecimal.format(highest)} days</strong>. The fastest is a ${fastest.length}-way tie among <strong>${fastestNames}</strong>, each at <strong>${oneDecimal.format(lowest)} days</strong>. The chart shows the median for every campus area.`,
+        "Median days from listing to contract by campus area",
+        "days-chart",
+      );
+      const list = document.createElement("ol");
+      list.className = "city-list";
+      list.setAttribute("aria-label", "Campus area median days on market, slowest to fastest");
+      results.forEach((entry) => {
+        const row = document.createElement("li");
+        const marks = [];
+        if (entry.medianDays === highest) marks.push("slowest");
+        if (entry.medianDays === lowest) marks.push("fastest");
+        row.className = `dom-row ${marks.join(" ")}`;
+        const name = document.createElement("span");
+        name.className = "city-name";
+        name.textContent = entry.university;
+        const track = document.createElement("span");
+        track.className = "dom-track";
+        track.setAttribute("aria-hidden", "true");
+        const bar = document.createElement("span");
+        bar.className = "dom-bar";
+        bar.style.width = `${entry.medianDays / highest * 100}%`;
+        track.append(bar);
+        const value = document.createElement("span");
+        value.className = "city-value";
+        value.textContent = `${oneDecimal.format(entry.medianDays)} days`;
+        row.append(name, track, value);
+        list.append(row);
+      });
+      chart.append(list);
+      const axis = document.createElement("div");
+      axis.className = "axis dom-axis";
+      axis.setAttribute("aria-hidden", "true");
+      axis.innerHTML = `<span>0 days</span><span>${oneDecimal.format(highest)} days</span>`;
+      chart.append(axis);
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = "Days on market is contract_date minus list_date, in days. Only rows with both dates are included; blank dates are excluded, not counted as zero.";
+      chart.append(note);
+      return section;
+    }
+
+    function drawTaxShareChart(campuses) {
+      const results = campuses.map((entry) => ({
+        university: entry.university,
+        taxTotal: entry.taxTotal,
+        saleTotal: entry.taxEligibleSaleTotal,
+        share: entry.taxTotal / entry.taxEligibleSaleTotal * 100,
+      })).sort((a, b) => b.share - a.share || a.university.localeCompare(b.university));
+      const highest = results[0];
+      const lowest = results[results.length - 1];
+      const { section, chart } = makeSection(
+        "Q6",
+        "What share of each campus area's sale prices went to annual property tax?",
+        `<strong>${highest.university}</strong> has the highest tax burden at <strong>${oneDecimal.format(highest.share)}%</strong> (${formatPrice(highest.taxTotal)} annual tax total ÷ ${formatPrice(highest.saleTotal)} sale-price total). <strong>${lowest.university}</strong> is lowest at <strong>${oneDecimal.format(lowest.share)}%</strong> (${formatPrice(lowest.taxTotal)} ÷ ${formatPrice(lowest.saleTotal)}).`,
+        "Annual property tax as a share of eligible sale prices",
+        "tax-chart",
+      );
+      const list = document.createElement("ol");
+      list.className = "city-list";
+      list.setAttribute("aria-label", "Campus area annual property tax totals as a percent of sale price, highest to lowest");
+      results.forEach((entry, index) => {
+        const row = document.createElement("li");
+        const endpoint = index === 0 ? "highest" : (index === results.length - 1 ? "lowest" : "");
+        row.className = `tax-row ${endpoint}`;
+        const name = document.createElement("span");
+        name.className = "city-name";
+        name.textContent = entry.university;
+        const track = document.createElement("span");
+        track.className = "tax-track";
+        track.setAttribute("aria-hidden", "true");
+        const bar = document.createElement("span");
+        bar.className = "tax-bar";
+        bar.style.width = `${entry.share / highest.share * 100}%`;
+        bar.title = `${entry.university}: tax ${formatPrice(entry.taxTotal)}, sales ${formatPrice(entry.saleTotal)}, share ${oneDecimal.format(entry.share)}%`;
+        track.append(bar);
+        const value = document.createElement("span");
+        value.className = "city-value";
+        value.textContent = `${oneDecimal.format(entry.share)}%`;
+        value.title = `Annual property tax ${formatPrice(entry.taxTotal)} divided by sale prices ${formatPrice(entry.saleTotal)}`;
+        row.append(name, track, value);
+        list.append(row);
+      });
+      chart.append(list);
+      const axis = document.createElement("div");
+      axis.className = "axis tax-axis";
+      axis.setAttribute("aria-hidden", "true");
+      axis.innerHTML = `<span>0%</span><span>${oneDecimal.format(highest.share)}%</span>`;
+      chart.append(axis);
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = "Includes rows with sale prices from $10,000 to $5,000,000, inclusive, and annual tax greater than $0 and less than 10% of that sale price. Each bar is total eligible annual tax divided by total eligible sale prices in the campus area.";
+      chart.append(note);
+      return section;
+    }
+
     fetch("data/college_town_home_sales.csv")
       .then((response) => {
         if (!response.ok) throw new Error("The home sales data could not be loaded.");
@@ -555,6 +700,8 @@
           drawMeanMedianChart(cities),
           drawRankChart(cities),
           drawCampusChart(campuses),
+          drawDaysOnMarketChart(campuses),
+          drawTaxShareChart(campuses),
         );
         report.setAttribute("aria-busy", "false");
       })
