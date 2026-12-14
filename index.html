@@ -102,6 +102,23 @@
     .interactive-value { font-weight: 750; }
     .interactive-count { color: var(--muted); }
     .interactive-axis { margin: .35rem 4.7rem 0 12.6rem; }
+    .months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; gap: .4rem; min-height: 11rem; }
+    .month-column { display: grid; grid-template-rows: auto 9rem auto; align-items: end; gap: .25rem; min-width: 0; text-align: center; }
+    .month-count { color: var(--ink); font-size: .68rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .month-track { display: flex; height: 100%; align-items: end; overflow: hidden; border-radius: .3rem .3rem 0 0; background: #edf2f0; }
+    .month-bar { width: 100%; min-height: 0; background: #558f89; }
+    .month-column.peak .month-bar { background: var(--orange); }
+    .month-label { color: var(--muted); font-size: .66rem; }
+    .month-axis { margin: .35rem 0 0; color: #71828a; font-size: .68rem; }
+    .distance-histogram { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); align-items: end; gap: .35rem; min-height: 11rem; }
+    .distance-bin { display: grid; grid-template-rows: 1.1rem 8.5rem 1.1rem; align-items: end; min-width: 0; text-align: center; }
+    .distance-count, .distance-label { color: var(--muted); font-size: .62rem; font-variant-numeric: tabular-nums; }
+    .distance-track { display: flex; height: 100%; align-items: end; overflow: hidden; border-radius: .25rem .25rem 0 0; background: #edf2f0; }
+    .distance-bar { width: 100%; min-height: 0; background: #6384a0; }
+    .distance-bin.median-bin .distance-bar { background: var(--orange); }
+    .distance-histogram-wrap { position: relative; padding-top: 1.35rem; }
+    .distance-median-label { position: absolute; top: 0; left: 0; color: #a74419; font-size: .72rem; font-weight: 750; }
+    .distance-median-guide { position: absolute; z-index: 2; top: 1.35rem; bottom: 1.25rem; border-left: 2px dashed var(--orange); pointer-events: none; }
     .note { margin: .8rem 0 0; color: #71828a; font-size: .73rem; }
     .error { padding: 1rem; border: 1px solid #d94838; border-radius: .6rem; background: #fff4f2; color: #7a251b; }
     footer { padding: 1.2rem 0 2.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
@@ -137,6 +154,12 @@
       .interactive-value, .interactive-count { font-size: .61rem; }
       .interactive-labels { font-size: .57rem; }
       .interactive-axis { margin-left: 6.6rem; margin-right: 3.2rem; }
+      .months { gap: .18rem; }
+      .month-column { grid-template-rows: auto 7rem auto; }
+      .month-count, .month-label { font-size: .52rem; }
+      .distance-histogram { gap: .12rem; }
+      .distance-bin { grid-template-rows: 1rem 7rem 1rem; }
+      .distance-count, .distance-label { font-size: .48rem; }
     }
     @media (prefers-reduced-motion: no-preference) {
       .bar { transition: width .35s ease; }
@@ -155,7 +178,7 @@
   </main>
   <footer>
     <p>Source: College-town home sales dataset, version 1.0 (2026), collected March 2026. The row key is listing_id; repeated street addresses are kept.</p>
-    <p>Q1, Q4, Q6, Q7 and Q8 use valid sale prices ($10,000–$5,000,000, inclusive). Q2 and Q3's all-rows ranking include prices outside that range. Q4 assigns year from sale_date; Q5 and Q8 use rows with both list_date and contract_date.</p>
+    <p>Q1, Q4, Q6, Q7, Q8 and Q10 use valid sale prices ($10,000–$5,000,000, inclusive). Q2 and Q3's all-rows ranking include prices outside that range. Q4 and Q9 use sale_date; Q5 and Q8 use rows with both list_date and contract_date. Q9 counts all dated sales regardless of price.</p>
   </footer>
   <script>
     const report = document.querySelector("#report");
@@ -221,6 +244,7 @@
       const contractDateIndex = headers.indexOf("contract_date");
       const taxIndex = headers.indexOf("tax_annual_amount");
       const bedsIndex = headers.indexOf("beds");
+      const milesIndex = headers.indexOf("miles_to_campus");
       const cities = new Map();
       const campuses = new Map();
       const sales = [];
@@ -240,13 +264,23 @@
           const contracted = Date.parse(`${contractDate}T00:00:00Z`);
           if (Number.isFinite(listed) && Number.isFinite(contracted)) daysOnMarket = (contracted - listed) / 86400000;
         }
-        sales.push({ city, state: row[stateIndex], price, beds, daysOnMarket });
+        const university = row[campusIndex];
+        const saleDate = row[saleDateIndex];
+        sales.push({
+          city,
+          state: row[stateIndex],
+          price,
+          beds,
+          daysOnMarket,
+          saleDate,
+          university,
+          milesToCampus: Number(row[milesIndex]),
+        });
         const entry = cities.get(city);
         entry.prices.push(price);
         const isValidPrice = price >= 10000 && price <= 5000000;
         if (isValidPrice) entry.validPrices.push(price);
 
-        const university = row[campusIndex];
         if (!campuses.has(university)) {
           campuses.set(university, { university, "2024": [], "2025": [], daysOnMarket: [], taxTotal: 0, taxEligibleSaleTotal: 0 });
         }
@@ -919,6 +953,255 @@
       return section;
     }
 
+    function drawMonthlySalesChart(sales) {
+      const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const datedSales = sales.filter((sale) => /^\d{4}-\d{2}-\d{2}$/.test(sale.saleDate));
+      const cityMap = new Map();
+      const cityYearCounts = new Map();
+      const years = new Set();
+      datedSales.forEach((sale) => {
+        cityMap.set(sale.city, { city: sale.city, state: sale.state });
+        const year = sale.saleDate.slice(0, 4);
+        years.add(year);
+        const key = `${sale.city}\t${year}`;
+        cityYearCounts.set(key, (cityYearCounts.get(key) ?? 0) + 1);
+      });
+      const cityOptions = [...cityMap.values()].sort((a, b) => a.city.localeCompare(b.city));
+      const defaultPair = [...cityYearCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0].split("\t");
+      const { section, chart, paragraph } = makeSection(
+        "Q9",
+        "How many sales were recorded in each month?",
+        "",
+        "Monthly sales for the selected city and year",
+        "monthly-chart",
+      );
+      const controls = document.createElement("div");
+      const cityLabel = document.createElement("label");
+      cityLabel.className = "control-label";
+      cityLabel.textContent = "City";
+      const citySelect = document.createElement("select");
+      citySelect.id = "q9-city";
+      citySelect.setAttribute("aria-label", "Select a city for Q9");
+      cityOptions.forEach((entry) => {
+        const option = document.createElement("option");
+        option.value = entry.city;
+        option.textContent = `${entry.city}, ${entry.state}`;
+        if (entry.city === defaultPair[0]) option.selected = true;
+        citySelect.append(option);
+      });
+      cityLabel.append(citySelect);
+
+      const yearLabel = document.createElement("label");
+      yearLabel.className = "control-label";
+      yearLabel.textContent = "Year";
+      const yearSelect = document.createElement("select");
+      yearSelect.id = "q9-year";
+      yearSelect.setAttribute("aria-label", "Select a sale year for Q9");
+      [...years].sort().forEach((year) => {
+        const option = document.createElement("option");
+        option.value = year;
+        option.textContent = year;
+        if (year === defaultPair[1]) option.selected = true;
+        yearSelect.append(option);
+      });
+      yearLabel.append(yearSelect);
+      controls.append(cityLabel, yearLabel);
+      addInteractiveControls(section, controls);
+
+      const update = () => {
+        const selectedCity = citySelect.value;
+        const selectedYear = yearSelect.value;
+        const counts = Array(12).fill(0);
+        datedSales.forEach((sale) => {
+          if (sale.city === selectedCity && sale.saleDate.slice(0, 4) === selectedYear) {
+            const month = Number(sale.saleDate.slice(5, 7));
+            if (month >= 1 && month <= 12) counts[month - 1] += 1;
+          }
+        });
+        const maximum = Math.max(...counts);
+        const peakMonths = maximum > 0 ? counts.flatMap((count, index) => count === maximum ? [monthNames[index]] : []) : [];
+        const selectedCityState = cityMap.get(selectedCity)?.state ?? "";
+        if (peakMonths.length) {
+          const peakText = peakMonths.map((month) => `${month} (${maximum} ${maximum === 1 ? "sale" : "sales"})`).join(" and ");
+          paragraph.innerHTML = `For <strong>${selectedCity}, ${selectedCityState}</strong> in <strong>${selectedYear}</strong>, <strong>${peakText}</strong> had the most sales. The chart counts all rows with a sale_date, regardless of sale price.`;
+        } else {
+          paragraph.innerHTML = `No rows have a sale_date for <strong>${selectedCity}, ${selectedCityState}</strong> in <strong>${selectedYear}</strong>.`;
+        }
+
+        chart.replaceChildren();
+        const months = document.createElement("div");
+        months.className = "months";
+        months.setAttribute("role", "img");
+        months.setAttribute("aria-label", `Monthly home sales in ${selectedCity}, ${selectedYear}: ${counts.map((count, index) => `${monthNames[index]} ${count}`).join(", ")}`);
+        counts.forEach((count, index) => {
+          const column = document.createElement("div");
+          column.className = `month-column${count === maximum && maximum > 0 ? " peak" : ""}`;
+          const value = document.createElement("span");
+          value.className = "month-count";
+          value.textContent = String(count);
+          const track = document.createElement("span");
+          track.className = "month-track";
+          track.setAttribute("aria-hidden", "true");
+          const bar = document.createElement("span");
+          bar.className = "month-bar";
+          bar.style.height = maximum === 0 ? "0%" : `${count / maximum * 100}%`;
+          track.append(bar);
+          const label = document.createElement("span");
+          label.className = "month-label";
+          label.textContent = monthNames[index].slice(0, 3);
+          column.title = `${monthNames[index]}: ${count} ${count === 1 ? "sale" : "sales"}`;
+          column.append(value, track, label);
+          months.append(column);
+        });
+        chart.append(months);
+        const note = document.createElement("p");
+        note.className = "note";
+        note.textContent = "Month and year come from sale_date. All rows with a recorded sale_date are included; price filters do not apply.";
+        chart.append(note);
+      };
+      citySelect.addEventListener("change", update);
+      yearSelect.addEventListener("change", update);
+      update();
+      return section;
+    }
+
+    function drawCampusDistanceChart(sales, campuses) {
+      const campusNames = campuses.map((entry) => entry.university).sort((a, b) => a.localeCompare(b));
+      const defaultCampus = campusNames.includes("University of Florida") ? "University of Florida" : campusNames[0];
+      const { section, chart, paragraph } = makeSection(
+        "Q10",
+        "For a campus area and budget, what is the median distance to campus?",
+        "",
+        "Miles to campus for matching sales",
+        "distance-chart",
+      );
+      const controls = document.createElement("div");
+      const campusLabel = document.createElement("label");
+      campusLabel.className = "control-label";
+      campusLabel.textContent = "Campus area";
+      const campusSelect = document.createElement("select");
+      campusSelect.id = "q10-campus";
+      campusSelect.setAttribute("aria-label", "Select a campus area for Q10");
+      campusNames.forEach((campus) => {
+        const option = document.createElement("option");
+        option.value = campus;
+        option.textContent = campus;
+        if (campus === defaultCampus) option.selected = true;
+        campusSelect.append(option);
+      });
+      campusLabel.append(campusSelect);
+
+      const budgetLabel = document.createElement("label");
+      budgetLabel.className = "control-label";
+      budgetLabel.textContent = "Maximum budget ($), inclusive";
+      const budgetInput = document.createElement("input");
+      budgetInput.id = "q10-budget";
+      budgetInput.type = "number";
+      budgetInput.step = "any";
+      budgetInput.inputMode = "decimal";
+      budgetInput.value = "400000";
+      budgetInput.setAttribute("aria-label", "Maximum home sale budget for Q10, inclusive");
+      budgetLabel.append(budgetInput);
+
+      const bedsLabel = document.createElement("label");
+      bedsLabel.className = "control-label";
+      bedsLabel.textContent = "Minimum bedrooms";
+      const bedsInput = document.createElement("input");
+      bedsInput.id = "q10-min-beds";
+      bedsInput.type = "number";
+      bedsInput.step = "1";
+      bedsInput.inputMode = "numeric";
+      bedsInput.value = "3";
+      bedsInput.setAttribute("aria-label", "Minimum number of bedrooms for Q10");
+      bedsLabel.append(bedsInput);
+      controls.append(campusLabel, budgetLabel, bedsLabel);
+      addInteractiveControls(section, controls);
+
+      const update = () => {
+        const selectedCampus = campusSelect.value;
+        const requestedBudget = budgetInput.value.trim() === "" ? Number.POSITIVE_INFINITY : Number(budgetInput.value);
+        const budgetCap = Math.min(5000000, requestedBudget);
+        const minBeds = bedsInput.value.trim() === "" ? Number.NEGATIVE_INFINITY : Number(bedsInput.value);
+        const matching = sales.filter((sale) => sale.university === selectedCampus
+          && sale.price >= 10000
+          && sale.price <= budgetCap
+          && sale.beds >= minBeds
+          && Number.isFinite(sale.milesToCampus));
+        const distances = matching.map((sale) => sale.milesToCampus);
+        const medianMiles = matching.length ? median(distances) : null;
+        const budgetText = Number.isFinite(requestedBudget) ? formatPrice(requestedBudget) : "no budget cap";
+        const bedsText = Number.isFinite(minBeds) ? `${minBeds} or more` : "no minimum";
+        if (matching.length) {
+          paragraph.innerHTML = `For <strong>${selectedCampus}</strong>, with a maximum budget of <strong>${budgetText}</strong> and <strong>${bedsText} bedrooms</strong>, the median distance is <strong>${oneDecimal.format(medianMiles)} miles</strong> across <strong>${matching.length} sales</strong>. The valid-price rule still caps counted sale prices at $5,000,000.`;
+        } else {
+          paragraph.innerHTML = `No sales match <strong>${selectedCampus}</strong>, maximum budget <strong>${budgetText}</strong>, and minimum bedrooms <strong>${bedsText}</strong> after applying the valid-price scope. The median distance is unavailable; <strong>0 sales</strong> match.`;
+        }
+
+        chart.replaceChildren();
+        const histogramWrap = document.createElement("div");
+        histogramWrap.className = "distance-histogram-wrap";
+        if (medianMiles !== null) {
+          const medianLabel = document.createElement("span");
+          medianLabel.className = "distance-median-label";
+          medianLabel.textContent = `Median: ${oneDecimal.format(medianMiles)} miles`;
+          histogramWrap.append(medianLabel);
+          const guide = document.createElement("span");
+          guide.className = "distance-median-guide";
+          guide.style.left = `${medianMiles / 16 * 100}%`;
+          guide.title = `Median distance: ${oneDecimal.format(medianMiles)} miles`;
+          guide.setAttribute("aria-hidden", "true");
+          histogramWrap.append(guide);
+        } else {
+          const emptyLabel = document.createElement("span");
+          emptyLabel.className = "distance-median-label";
+          emptyLabel.textContent = "No matching sales";
+          histogramWrap.append(emptyLabel);
+        }
+        const histogram = document.createElement("div");
+        histogram.className = "distance-histogram";
+        histogram.setAttribute("role", "img");
+        histogram.setAttribute("aria-label", `Miles-to-campus distribution across ${matching.length} matching sales`);
+        const bins = Array(16).fill(0);
+        distances.forEach((distance) => {
+          const bin = Math.max(0, Math.min(15, Math.floor(distance)));
+          bins[bin] += 1;
+        });
+        const maxBin = Math.max(...bins, 0);
+        bins.forEach((count, index) => {
+          const bin = document.createElement("div");
+          const medianBin = medianMiles !== null && index === Math.min(15, Math.floor(medianMiles));
+          bin.className = `distance-bin${medianBin ? " median-bin" : ""}`;
+          const countLabel = document.createElement("span");
+          countLabel.className = "distance-count";
+          countLabel.textContent = String(count);
+          const track = document.createElement("span");
+          track.className = "distance-track";
+          track.setAttribute("aria-hidden", "true");
+          const bar = document.createElement("span");
+          bar.className = "distance-bar";
+          bar.style.height = maxBin === 0 ? "0%" : `${count / maxBin * 100}%`;
+          track.append(bar);
+          const label = document.createElement("span");
+          label.className = "distance-label";
+          label.textContent = String(index);
+          bin.title = `${index} to less than ${index + 1} miles: ${count} ${count === 1 ? "sale" : "sales"}`;
+          bin.append(countLabel, track, label);
+          histogram.append(bin);
+        });
+        histogramWrap.append(histogram);
+        chart.append(histogramWrap);
+        const note = document.createElement("p");
+        note.className = "note";
+        note.textContent = `Histogram groups matching miles_to_campus values into one-mile bins from 0 to less than 16 miles. Count is ${matching.length} sales; sale prices from $10,000 through $5,000,000 are eligible, including both endpoints.`;
+        chart.append(note);
+      };
+      campusSelect.addEventListener("change", update);
+      budgetInput.addEventListener("input", update);
+      bedsInput.addEventListener("input", update);
+      update();
+      return section;
+    }
+
     fetch("data/college_town_home_sales.csv")
       .then((response) => {
         if (!response.ok) throw new Error("The home sales data could not be loaded.");
@@ -937,6 +1220,8 @@
           drawTaxShareChart(campuses),
           drawBedroomChart(sales, cities),
           drawPriceRangeDaysChart(sales, cities),
+          drawMonthlySalesChart(sales),
+          drawCampusDistanceChart(sales, campuses),
         );
         report.setAttribute("aria-busy", "false");
       })
