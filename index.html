@@ -33,7 +33,6 @@
     .question-tag { margin: 0 0 .35rem; color: var(--primary-blue); font-size: .75rem; font-weight: 800; letter-spacing: .12em; }
     h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }
     .answer { max-width: 65rem; margin: .85rem 0 1.5rem; color: #354d59; }
-    .answer strong { color: var(--ink); }
     .chart-title { margin: 0 0 .75rem; font-size: .82rem; font-weight: 750; letter-spacing: .035em; }
     .legend { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0 0 .75rem; color: var(--muted); font-size: .76rem; }
     .legend-item { display: inline-flex; align-items: center; gap: .38rem; }
@@ -353,9 +352,7 @@
       const highest = Math.max(...entries.map((entry) => entry.median));
       const leaders = entries.filter((entry) => entry.median === highest);
       const leaderNames = leaders.map((entry) => `${entry.city}, ${entry.state}`).join(" and ");
-      const leaderAnswer = leaders.length === 1
-        ? `<strong>${leaderNames}</strong> has the highest median sale price.`
-        : `<strong>${leaderNames}</strong> tie for the highest median sale price.`;
+      const leaderAnswer = `Using sale prices from $10,000 through $5,000,000, inclusive, ${leaderNames} ${leaders.length === 1 ? "has" : "tie for"} the highest median sale price at ${formatPrice(highest)}.`;
       const chartData = [...entries].sort((a, b) => b.median - a.median || a.city.localeCompare(b.city));
       const { section, chart } = makeSection(
         "Q1",
@@ -408,7 +405,7 @@
       const { section, chart } = makeSection(
         "Q2",
         "Which city's mean is furthest above its median?",
-        `The largest gap is <strong>${oneDecimal.format(largestGap)}% above the median</strong>: ${leadersText}. A long upper tail, especially a recorded ${formatPrice(81510000)} sale in Athens, pulls up the mean.`,
+        `The largest gap is ${oneDecimal.format(largestGap)}% above the median: ${leadersText}. A long upper tail, especially a recorded ${formatPrice(81510000)} sale in Athens, pulls up the mean.`,
         "Mean and median sale price by city",
         "comparison-chart",
       );
@@ -593,10 +590,12 @@
         const arrow = movement > 0 ? "↑" : (movement < 0 ? "↓" : "→");
         const movementClass = movement > 0 ? "rank-up" : (movement < 0 ? "rank-down" : "rank-still");
         const rankWord = moveCount === 1 ? "rank" : "ranks";
-        const movementLabel = document.createElementNS(ns, "tspan");
-        movementLabel.classList.add(movementClass);
-        movementLabel.textContent = `  ${arrow} ${moveCount} ${rankWord}`;
-        rightLabel.append(movementLabel);
+        if (movement !== 0) {
+          const movementLabel = document.createElementNS(ns, "tspan");
+          movementLabel.classList.add(movementClass);
+          movementLabel.textContent = `  ${arrow} ${moveCount}`;
+          rightLabel.append(movementLabel);
+        }
         const title = document.createElementNS(ns, "title");
         title.textContent = movement > 0
           ? `${entry.city}, ${entry.state} moved up ${moveCount} ${rankWord}, from rank ${allRank} to ${validRank}`
@@ -635,7 +634,7 @@
       const { section, chart } = makeSection(
         "Q4",
         "How did campus-area median sale prices change from 2024 to 2025?",
-        `The largest increase was at <strong>${leadersText}</strong>. Decreases occurred at <strong>${decreaseText || "none"}</strong>.`,
+        `The largest increase was at ${leadersText}. Decreases occurred at ${decreaseText || "none"}.`,
         "Median sale price by campus area and year",
         "campus-chart",
       );
@@ -715,7 +714,7 @@
       const { section, chart } = makeSection(
         "Q5",
         "Which campus areas have the slowest and fastest days on market?",
-        `The slowest ${slowest.length === 1 ? "campus area is" : "campus areas are"} <strong>${slowestNames}</strong> at <strong>${oneDecimal.format(highest)} days</strong>. The fastest ${fastest.length === 1 ? "is" : "are"} <strong>${fastestNames}</strong> at <strong>${oneDecimal.format(lowest)} days</strong>.`,
+        `The slowest ${slowest.length === 1 ? "campus area is" : "campus areas are"} ${slowestNames} at ${oneDecimal.format(highest)} days. The fastest ${fastest.length === 1 ? "is" : "are"} ${fastestNames} at ${oneDecimal.format(lowest)} days.`,
         "Median days from listing to contract by campus area",
         "days-chart",
       );
@@ -777,7 +776,7 @@
       const { section, chart } = makeSection(
         "Q6",
         "What share of each campus area's sale prices went to annual property tax?",
-        `<strong>${highestNames}</strong> ${highestEntries.length === 1 ? "has" : "have"} the highest tax burden at <strong>${oneDecimal.format(highest.share)}%</strong>. <strong>${lowestNames}</strong> ${lowestEntries.length === 1 ? "has" : "have"} the lowest at <strong>${oneDecimal.format(lowest.share)}%</strong>.`,
+        `${highestNames} ${highestEntries.length === 1 ? "has" : "have"} the highest tax burden at ${oneDecimal.format(highest.share)}%. ${lowestNames} ${lowestEntries.length === 1 ? "has" : "have"} the lowest at ${oneDecimal.format(lowest.share)}%.`,
         "Annual property tax as a share of eligible sale prices",
         "tax-chart",
       );
@@ -932,10 +931,10 @@
         const lowest = available.length ? Math.min(...available.map((entry) => entry.median)) : null;
         const winners = available.filter((entry) => entry.median === lowest);
         if (winners.length) {
-          const names = winners.map((entry) => `<strong>${entry.city}, ${entry.state}</strong> (${entry.count} ${entry.count === 1 ? "sale" : "sales"})`).join("; ");
-          paragraph.innerHTML = `The lowest median sale price for exactly ${selectedBeds} ${selectedBeds === 1 ? "bedroom" : "bedrooms"} is <strong>${formatPrice(lowest)}</strong>, in ${names}.`;
+          const names = winners.map((entry) => `${entry.city}, ${entry.state} (${entry.count} ${entry.count === 1 ? "sale" : "sales"})`).join("; ");
+          paragraph.textContent = `The lowest median sale price for exactly ${selectedBeds} ${selectedBeds === 1 ? "bedroom" : "bedrooms"} is ${formatPrice(lowest)}, in ${names}.`;
         } else {
-          paragraph.innerHTML = `No sales with exactly <strong>${selectedBeds} ${selectedBeds === 1 ? "bedroom" : "bedrooms"}</strong> are available.`;
+          paragraph.textContent = `No sales with exactly ${selectedBeds} ${selectedBeds === 1 ? "bedroom" : "bedrooms"} are available.`;
         }
         chart.replaceChildren();
         renderInteractiveRows(chart, cityResults, "Median price", "price", "No sales");
@@ -1011,9 +1010,9 @@
         const requestedMaxText = Number.isFinite(requestedMax) ? formatPrice(requestedMax) : "no maximum";
         if (winners.length) {
           const names = winners.map((entry) => `${entry.city}, ${entry.state} (${entry.count} ${entry.count === 1 ? "sale" : "sales"})`).join("; ");
-          paragraph.innerHTML = `For the selected range <strong>${requestedMinText} to ${requestedMaxText}, inclusive</strong>, the shortest median is <strong>${oneDecimal.format(shortest)} days</strong>: ${names}.`;
+          paragraph.textContent = `For the selected range ${requestedMinText} to ${requestedMaxText}, inclusive, the shortest median is ${oneDecimal.format(shortest)} days: ${names}.`;
         } else {
-          paragraph.innerHTML = `No sales with both dates fit the selected range <strong>${requestedMinText} to ${requestedMaxText}</strong> after applying the valid-price cap of $10,000–$5,000,000, inclusive.`;
+          paragraph.textContent = `No sales with both dates fit the selected range ${requestedMinText} to ${requestedMaxText} after applying the valid-price cap of $10,000–$5,000,000, inclusive.`;
         }
         chart.replaceChildren();
         renderInteractiveRows(chart, cityResults, "Median days", "days", "No sales");
@@ -1098,9 +1097,9 @@
         const selectedCityState = cityMap.get(selectedCity)?.state ?? "";
         if (peakMonths.length) {
           const peakText = peakMonths.map((month) => `${month} (${maximum} ${maximum === 1 ? "sale" : "sales"})`).join(" and ");
-          paragraph.innerHTML = `For <strong>${selectedCity}, ${selectedCityState}</strong> in <strong>${selectedYear}</strong>, <strong>${peakText}</strong> had the most sales.`;
+          paragraph.textContent = `For ${selectedCity}, ${selectedCityState} in ${selectedYear}, ${peakText} had the most sales.`;
         } else {
-          paragraph.innerHTML = `No rows have a sale_date for <strong>${selectedCity}, ${selectedCityState}</strong> in <strong>${selectedYear}</strong>.`;
+          paragraph.textContent = `No rows have a sale_date for ${selectedCity}, ${selectedCityState} in ${selectedYear}.`;
         }
 
         chart.replaceChildren();
@@ -1212,9 +1211,9 @@
         const budgetText = Number.isFinite(requestedBudget) ? formatPrice(requestedBudget) : "no budget cap";
         const bedsText = Number.isFinite(minBeds) ? `${minBeds} or more` : "no minimum";
         if (matching.length) {
-          paragraph.innerHTML = `For ${selectedCampus}, with a maximum budget of ${budgetText} and ${bedsText} bedrooms, the median distance is <strong>${oneDecimal.format(medianMiles)} miles</strong> across <strong>${matching.length} sales</strong>.`;
+          paragraph.textContent = `For ${selectedCampus}, with a maximum budget of ${budgetText} and ${bedsText} bedrooms, the median distance is ${oneDecimal.format(medianMiles)} miles across ${matching.length} sales.`;
         } else {
-          paragraph.innerHTML = `No sales match ${selectedCampus}, maximum budget ${budgetText}, and minimum bedrooms ${bedsText} after applying the valid-price scope. The median distance is unavailable; <strong>0 sales</strong> match.`;
+          paragraph.textContent = `No sales match ${selectedCampus}, maximum budget ${budgetText}, and minimum bedrooms ${bedsText} after applying the valid-price scope. The median distance is unavailable; 0 sales match.`;
         }
 
         chart.replaceChildren();
