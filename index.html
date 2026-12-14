@@ -16,8 +16,10 @@
       --ink: #182b3a;
       --muted: #586c78;
       --line: #dce5e3;
-      --primary-blue: #2563eb;
-      --secondary-red: #dc2626;
+      --primary-blue: #536f8a;
+      --secondary-red: #a75d5d;
+      --highlight-high: #4f8064;
+      --highlight-low: #b37b48;
     }
     * { box-sizing: border-box; }
     body { margin: 0; line-height: 1.55; }
@@ -42,8 +44,8 @@
     .city-name { color: #324a56; font-size: .78rem; line-height: 1.2; }
     .bar-track { height: .62rem; overflow: hidden; border-radius: 99px; background: #edf2f0; }
     .bar { display: block; height: 100%; border-radius: inherit; background: var(--primary-blue); }
-    .city-row.top .bar { background: var(--primary-blue); }
-    .city-row.top .city-name, .city-row.top .city-value { font-weight: 850; }
+    .city-row.top .bar { background: var(--highlight-high); }
+    .city-row.top .city-name, .city-row.top .city-value { color: var(--highlight-high); font-weight: 850; }
     .city-value, .price-value { color: var(--ink); font-size: .76rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; white-space: nowrap; }
     .axis { display: flex; justify-content: space-between; margin: .35rem 5.9rem 0 10.7rem; color: #71828a; font-size: .68rem; font-variant-numeric: tabular-nums; }
     .comparison-labels, .comparison-row { display: grid; grid-template-columns: minmax(8rem, 11rem) minmax(4rem, 1fr) minmax(5.7rem, auto) minmax(5.7rem, auto) minmax(4.4rem, auto); align-items: center; gap: .55rem; }
@@ -57,6 +59,7 @@
     .comparison-bar.mean, .comparison-bar.year-2025 { background: var(--secondary-red); }
     .comparison-value, .comparison-percent { color: var(--ink); font-size: .68rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; white-space: nowrap; }
     .comparison-percent { color: var(--muted); }
+    .comparison-percent.top-gap { color: var(--highlight-high); font-weight: 900; }
     .comparison-axis { margin-left: 12rem; margin-right: 18rem; }
     .slope-chart-wrap { overflow-x: auto; }
     .slope-chart { display: block; width: 100%; min-width: 720px; height: auto; }
@@ -65,6 +68,8 @@
     .slope-chart .slope-link { stroke: var(--primary-blue); stroke-width: 1.5; opacity: .3; }
     .slope-chart .all-point { fill: var(--primary-blue); }
     .slope-chart .valid-point { fill: var(--secondary-red); }
+    .rank-up { color: var(--highlight-high); }
+    .rank-down { color: var(--secondary-red); }
     .year-row, .year-labels { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(4rem, 1fr) minmax(5.7rem, auto) minmax(5.7rem, auto) minmax(4.5rem, auto); align-items: center; gap: .55rem; }
     .year-row { min-height: 2rem; }
     .year-row .city-name { font-size: .74rem; }
@@ -76,18 +81,18 @@
     .year-bar.year-2024 { background: var(--primary-blue); }
     .year-bar.year-2025 { background: var(--secondary-red); }
     .year-change { font-size: .68rem; font-variant-numeric: tabular-nums; font-weight: 750; text-align: right; white-space: nowrap; }
-    .year-change.positive { color: var(--primary-blue); }
+    .year-change.positive { color: var(--highlight-high); }
     .year-change.negative { color: var(--secondary-red); }
     .year-change.largest { font-weight: 900; }
     .dom-row { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(5rem, 1fr) minmax(5rem, auto); align-items: center; gap: .65rem; min-height: 1.8rem; }
     .dom-track, .tax-track { height: .62rem; overflow: hidden; border-radius: 99px; background: #edf2f0; }
     .dom-bar { display: block; height: 100%; border-radius: inherit; background: var(--primary-blue); }
-    .dom-row.slowest .dom-bar { background: var(--primary-blue); }
-    .dom-row.fastest .dom-bar { background: var(--secondary-red); }
+    .dom-row.slowest .dom-bar { background: var(--highlight-high); }
+    .dom-row.fastest .dom-bar { background: var(--highlight-low); }
     .tax-row { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(5rem, 1fr) minmax(4.2rem, auto); align-items: center; gap: .65rem; min-height: 1.8rem; }
     .tax-bar { display: block; height: 100%; border-radius: inherit; background: var(--primary-blue); }
-    .tax-row.highest .tax-bar { background: var(--primary-blue); }
-    .tax-row.lowest .tax-bar { background: var(--secondary-red); }
+    .tax-row.highest .tax-bar { background: var(--highlight-high); }
+    .tax-row.lowest .tax-bar { background: var(--highlight-low); }
     .axis.dom-axis, .axis.tax-axis { margin-left: 15.8rem; margin-right: 5rem; }
     .axis.tax-axis { margin-right: 4.5rem; }
     .controls { display: flex; flex-wrap: wrap; gap: .75rem 1rem; margin: 0 0 1rem; }
@@ -99,7 +104,7 @@
     .interactive-row .city-name { font-size: .73rem; }
     .interactive-track { height: .6rem; overflow: hidden; border-radius: 99px; background: #edf2f0; }
     .interactive-bar { display: block; height: 100%; border-radius: inherit; background: var(--primary-blue); }
-    .interactive-row.winner .interactive-bar { background: var(--secondary-red); }
+    .interactive-row.winner .interactive-bar { background: var(--highlight-low); }
     .interactive-value, .interactive-count { color: var(--ink); font-size: .7rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
     .interactive-value { font-weight: 750; }
     .interactive-count { color: var(--muted); }
@@ -109,8 +114,8 @@
     .month-count { color: var(--ink); font-size: .68rem; font-variant-numeric: tabular-nums; font-weight: 700; }
     .month-track { display: flex; height: 100%; align-items: end; overflow: hidden; border-radius: .3rem .3rem 0 0; background: #edf2f0; }
     .month-bar { width: 100%; min-height: 0; background: var(--primary-blue); }
-    .month-column.peak .month-bar { background: var(--primary-blue); }
-    .month-column.peak .month-count { color: var(--primary-blue); font-weight: 850; }
+    .month-column.peak .month-bar { background: var(--highlight-high); }
+    .month-column.peak .month-count { color: var(--highlight-high); font-weight: 850; }
     .month-label { color: var(--muted); font-size: .66rem; }
     .month-axis { margin: .35rem 0 0; color: #71828a; font-size: .68rem; }
     .distance-histogram { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); align-items: end; gap: .35rem; min-height: 11rem; }
@@ -118,10 +123,10 @@
     .distance-count, .distance-label { color: var(--muted); font-size: .62rem; font-variant-numeric: tabular-nums; }
     .distance-track { display: flex; height: 100%; align-items: end; overflow: hidden; border-radius: .25rem .25rem 0 0; background: #edf2f0; }
     .distance-bar { width: 100%; min-height: 0; background: var(--primary-blue); }
-    .distance-bin.median-bin .distance-bar { background: var(--primary-blue); }
+    .distance-bin.median-bin .distance-bar { background: var(--highlight-high); }
     .distance-histogram-wrap { position: relative; padding-top: 1.35rem; }
-    .distance-median-label { position: absolute; top: 0; left: 0; color: var(--secondary-red); font-size: .72rem; font-weight: 750; }
-    .distance-median-guide { position: absolute; z-index: 2; top: 1.35rem; bottom: 1.25rem; border-left: 2px dashed var(--secondary-red); pointer-events: none; }
+    .distance-median-label { position: absolute; top: 0; left: 0; color: var(--highlight-high); font-size: .72rem; font-weight: 750; }
+    .distance-median-guide { position: absolute; z-index: 2; top: 1.35rem; bottom: 1.25rem; border-left: 2px dashed var(--highlight-high); pointer-events: none; }
     .note { margin: .8rem 0 0; color: #71828a; font-size: .73rem; }
     .error { padding: 1rem; border: 1px solid #d94838; border-radius: .6rem; background: #fff4f2; color: #7a251b; }
     footer { padding: 1.2rem 0 2.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
@@ -346,11 +351,14 @@
       const highest = Math.max(...entries.map((entry) => entry.median));
       const leaders = entries.filter((entry) => entry.median === highest);
       const leaderNames = leaders.map((entry) => `${entry.city}, ${entry.state}`).join(" and ");
+      const leaderAnswer = leaders.length === 1
+        ? `<strong>${leaderNames}</strong> has the highest median sale price.`
+        : `<strong>${leaderNames}</strong> tie for the highest median sale price.`;
       const chartData = [...entries].sort((a, b) => b.median - a.median || a.city.localeCompare(b.city));
       const { section, chart } = makeSection(
         "Q1",
         "Which city has the highest median sale price?",
-        `<strong>${leaderNames}</strong>`,
+        leaderAnswer,
         "Median sale price by city",
         "median-chart",
       );
@@ -384,7 +392,7 @@
       chart.append(axis);
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "Valid sale prices ($10,000–$5,000,000, inclusive); city medians are ranked highest to lowest.";
+      note.textContent = "Valid sale prices ($10,000–$5,000,000, inclusive); city medians are ranked highest to lowest, with the highest highlighted green.";
       chart.append(note);
       return section;
     }
@@ -445,7 +453,7 @@
         meanValue.className = "comparison-value";
         meanValue.textContent = formatPrice(entry.mean);
         const gapValue = document.createElement("span");
-        gapValue.className = "comparison-percent";
+        gapValue.className = `comparison-percent${entry.gap === largestGap ? " top-gap" : ""}`;
         gapValue.textContent = `${oneDecimal.format(entry.gap)}%`;
         row.append(city, bars, medianValue, meanValue, gapValue);
         list.append(row);
@@ -458,7 +466,7 @@
       chart.append(axis);
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "All sale prices, including outliers, are included. Paired bars show median in blue and mean in red; cities are ordered by mean above median as a percent of median, highest to lowest.";
+      note.textContent = "All sale prices, including outliers, are included. Paired bars show median in blue and mean in red; cities are ordered by mean above median as a percent of median, highest to lowest, with the largest gap highlighted green.";
       chart.append(note);
       return section;
     }
@@ -483,13 +491,15 @@
         const all = allRanks.get(entry.city);
         const valid = validRanks.get(entry.city);
         const direction = valid < all ? "up" : "down";
-        return `${entry.city}, ${entry.state}: rank ${all} to ${valid} (${direction} ${Math.abs(all - valid)} ${Math.abs(all - valid) === 1 ? "position" : "positions"})`;
+        const moved = Math.abs(all - valid);
+        const rankWord = moved === 1 ? "rank" : "ranks";
+        return `<strong>${entry.city}, ${entry.state}</strong> moved <span class="rank-${direction}">${direction} ${moved} ${rankWord}</span> (rank ${all} to ${valid})`;
       });
-      const changedText = changes.length ? changes.join("; ") : "No cities change rank";
+      const changedText = changes.length ? `Cities that changed rank: ${changes.join("; ")}` : "No cities changed rank";
       const { section, chart } = makeSection(
         "Q3",
         "How do mean price rankings change when extreme prices are excluded?",
-        `<strong>${changedText}.</strong>`,
+        `${changedText}.`,
         "City rank by mean sale price",
         "rank-chart",
       );
@@ -668,7 +678,7 @@
       chart.append(axis);
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "Medians use valid sale prices ($10,000–$5,000,000, inclusive); year comes from sale_date. Paired bars show 2024 in blue and 2025 in red; campuses are ordered by percent change, largest increase to largest decrease.";
+      note.textContent = "Medians use valid sale prices ($10,000–$5,000,000, inclusive); year comes from sale_date. Paired bars show 2024 in blue and 2025 in red; campuses are ordered by percent change, with increases green and decreases red.";
       chart.append(note);
       return section;
     }
@@ -724,7 +734,7 @@
       chart.append(axis);
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "Days on market is contract_date minus list_date; rows missing either date are excluded. Campus medians are ordered slowest to fastest; the slowest is blue and fastest red.";
+      note.textContent = "Days on market is contract_date minus list_date; rows missing either date are excluded. Campus medians are ordered slowest to fastest; the slowest is green and fastest orange.";
       chart.append(note);
       return section;
     }
@@ -782,7 +792,7 @@
       chart.append(axis);
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "Includes sale prices from $10,000 to $5,000,000, inclusive, and annual tax greater than $0 but less than 10% of sale price. Bars show total eligible tax divided by total eligible sale prices, ordered highest to lowest (blue highest, red lowest).";
+      note.textContent = "Includes sale prices from $10,000 to $5,000,000, inclusive, and annual tax greater than $0 but less than 10% of sale price. Bars show total eligible tax divided by total eligible sale prices, ordered highest to lowest (green highest, orange lowest).";
       chart.append(note);
       return section;
     }
@@ -896,8 +906,8 @@
         const lowest = available.length ? Math.min(...available.map((entry) => entry.median)) : null;
         const winners = available.filter((entry) => entry.median === lowest);
         if (winners.length) {
-          const names = winners.map((entry) => `${entry.city}, ${entry.state} (${entry.count} ${entry.count === 1 ? "sale" : "sales"})`).join("; ");
-          paragraph.innerHTML = `The lowest median sale price for exactly <strong>${selectedBeds} ${selectedBeds === 1 ? "bedroom" : "bedrooms"}</strong> is <strong>${formatPrice(lowest)}</strong>, shared by <strong>${names}</strong>.`;
+          const names = winners.map((entry) => `<strong>${entry.city}, ${entry.state}</strong> (${entry.count} ${entry.count === 1 ? "sale" : "sales"})`).join("; ");
+          paragraph.innerHTML = `The lowest median sale price for exactly ${selectedBeds} ${selectedBeds === 1 ? "bedroom" : "bedrooms"} is <strong>${formatPrice(lowest)}</strong>, in ${names}.`;
         } else {
           paragraph.innerHTML = `No sales with exactly <strong>${selectedBeds} ${selectedBeds === 1 ? "bedroom" : "bedrooms"}</strong> are available.`;
         }
@@ -905,7 +915,7 @@
         renderInteractiveRows(chart, cityResults, "Median price", "price", "No sales");
         const note = document.createElement("p");
         note.className = "note";
-        note.textContent = "Exactly the selected bedroom count and valid prices ($10,000–$5,000,000, inclusive); bars show city medians ordered lowest to highest, with sales count shown and the lowest highlighted red.";
+        note.textContent = "Exactly the selected bedroom count and valid prices ($10,000–$5,000,000, inclusive); bars show city medians ordered lowest to highest, with sales count shown and the lowest highlighted orange.";
         chart.append(note);
       };
       select.addEventListener("change", update);
@@ -983,7 +993,7 @@
         renderInteractiveRows(chart, cityResults, "Median days", "days", "No sales");
         const note = document.createElement("p");
         note.className = "note";
-        note.textContent = "Range endpoints are included and intersected with valid prices ($10,000–$5,000,000); rows need both dates. City medians are ordered shortest to longest, with sales used shown and the shortest highlighted red.";
+        note.textContent = "Range endpoints are included and intersected with valid prices ($10,000–$5,000,000); rows need both dates. City medians are ordered shortest to longest, with sales used shown and the shortest highlighted orange.";
         chart.append(note);
       };
       minInput.addEventListener("input", update);
@@ -1095,7 +1105,7 @@
         chart.append(months);
         const note = document.createElement("p");
         note.className = "note";
-        note.textContent = "Month and year come from sale_date. All rows with a recorded sale_date are included; price filters do not apply. The highest monthly count is highlighted blue.";
+        note.textContent = "Month and year come from sale_date. All rows with a recorded sale_date are included; price filters do not apply. The highest monthly count is highlighted green.";
         chart.append(note);
       };
       citySelect.addEventListener("change", update);
@@ -1168,14 +1178,17 @@
           && Number.isFinite(sale.milesToCampus));
         const distances = matching.map((sale) => sale.milesToCampus);
         const medianMiles = matching.length ? median(distances) : null;
+        const minimumDistance = distances.length ? Math.min(...distances) : null;
         const maximumDistance = distances.length ? Math.max(...distances) : null;
-        const binCount = maximumDistance === null ? 0 : Math.floor(maximumDistance) + 1;
+        const minimumBin = minimumDistance === null ? 0 : Math.floor(minimumDistance);
+        const maximumBin = maximumDistance === null ? -1 : Math.floor(maximumDistance);
+        const binCount = maximumDistance === null ? 0 : maximumBin - minimumBin + 1;
         const budgetText = Number.isFinite(requestedBudget) ? formatPrice(requestedBudget) : "no budget cap";
         const bedsText = Number.isFinite(minBeds) ? `${minBeds} or more` : "no minimum";
         if (matching.length) {
-          paragraph.innerHTML = `For <strong>${selectedCampus}</strong>, with a maximum budget of <strong>${budgetText}</strong> and <strong>${bedsText} bedrooms</strong>, the median distance is <strong>${oneDecimal.format(medianMiles)} miles</strong> across <strong>${matching.length} sales</strong>.`;
+          paragraph.innerHTML = `For ${selectedCampus}, with a maximum budget of ${budgetText} and ${bedsText} bedrooms, the median distance is <strong>${oneDecimal.format(medianMiles)} miles</strong> across <strong>${matching.length} sales</strong>.`;
         } else {
-          paragraph.innerHTML = `No sales match <strong>${selectedCampus}</strong>, maximum budget <strong>${budgetText}</strong>, and minimum bedrooms <strong>${bedsText}</strong> after applying the valid-price scope. The median distance is unavailable; <strong>0 sales</strong> match.`;
+          paragraph.innerHTML = `No sales match ${selectedCampus}, maximum budget ${budgetText}, and minimum bedrooms ${bedsText} after applying the valid-price scope. The median distance is unavailable; <strong>0 sales</strong> match.`;
         }
 
         chart.replaceChildren();
@@ -1188,7 +1201,7 @@
           histogramWrap.append(medianLabel);
           const guide = document.createElement("span");
           guide.className = "distance-median-guide";
-          guide.style.left = `${binCount ? medianMiles / binCount * 100 : 0}%`;
+          guide.style.left = `${binCount ? (medianMiles - minimumBin) / binCount * 100 : 0}%`;
           guide.title = `Median distance: ${oneDecimal.format(medianMiles)} miles`;
           guide.setAttribute("aria-hidden", "true");
           histogramWrap.append(guide);
@@ -1205,13 +1218,14 @@
         histogram.setAttribute("aria-label", `Miles-to-campus distribution across ${matching.length} matching sales`);
         const bins = Array(binCount).fill(0);
         distances.forEach((distance) => {
-          const bin = Math.min(binCount - 1, Math.floor(distance));
+          const bin = Math.floor(distance) - minimumBin;
           bins[bin] += 1;
         });
         const maxBin = Math.max(...bins, 0);
         bins.forEach((count, index) => {
           const bin = document.createElement("div");
-          const medianBin = medianMiles !== null && index === Math.min(binCount - 1, Math.floor(medianMiles));
+          const startMile = minimumBin + index;
+          const medianBin = medianMiles !== null && startMile === Math.floor(medianMiles);
           bin.className = `distance-bin${medianBin ? " median-bin" : ""}`;
           const countLabel = document.createElement("span");
           countLabel.className = "distance-count";
@@ -1225,8 +1239,8 @@
           track.append(bar);
           const label = document.createElement("span");
           label.className = "distance-label";
-          label.textContent = String(index);
-          bin.title = `${index} to less than ${index + 1} miles: ${count} ${count === 1 ? "sale" : "sales"}`;
+          label.textContent = String(startMile);
+          bin.title = `${startMile} to less than ${startMile + 1} miles: ${count} ${count === 1 ? "sale" : "sales"}`;
           bin.append(countLabel, track, label);
           histogram.append(bin);
         });
@@ -1235,7 +1249,7 @@
         const note = document.createElement("p");
         note.className = "note";
         note.textContent = matching.length
-          ? `Histogram uses one-mile bins from 0 through ${binCount - 1} miles, ending with the bin containing the farthest matching home (${oneDecimal.format(maximumDistance)} miles). Blue bars show counts and the red dashed line marks the median. The selected campus, minimum bedrooms, inclusive budget, and valid-price range ($10,000–$5,000,000) determine the sales shown.`
+          ? `Histogram uses one-mile bins from ${minimumBin} through ${maximumBin} miles, covering the nearest matching home (${oneDecimal.format(minimumDistance)} miles) through the farthest (${oneDecimal.format(maximumDistance)} miles). Blue bars show counts and the green dashed line marks the median. The selected campus, minimum bedrooms, inclusive budget, and valid-price range ($10,000–$5,000,000) determine the sales shown.`
           : "No matching sales; the histogram has no distance bins. The selected campus, minimum bedrooms, inclusive budget, and valid-price range ($10,000–$5,000,000) determine the sales shown.";
         chart.append(note);
       };
