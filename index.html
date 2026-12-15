@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A comparison of college-town home sale prices by city, using the complete sales dataset.">
-  <title>College-town home sale prices by city</title>
+  <meta name="description" content="Explore 35,442 college-town home sales with city maps, price and market-time summaries, campus comparisons, and documented methods.">
+  <title>College-town home sales | City, campus, and market trends</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
@@ -29,6 +29,8 @@
       --highlight-low: #b39b43;
     }
     * { box-sizing: border-box; }
+    a { color: var(--primary-blue); text-underline-offset: .15em; }
+    a:focus-visible { outline: 2px solid var(--highlight-high); outline-offset: 2px; }
     body { margin: 0; line-height: 1.55; background: var(--page-bg); color: var(--ink); }
     main, footer { width: min(100% - 2.5rem, 78rem); margin-inline: auto; }
     main { padding: 3.5rem 0 2rem; }
@@ -97,6 +99,21 @@
     .dom-bar { display: block; height: 100%; border-radius: inherit; background: var(--primary-blue); }
     .dom-row.slowest .dom-bar { background: var(--highlight-high); }
     .dom-row.fastest .dom-bar { background: var(--highlight-low); }
+    .boxplot-chart { display: grid; gap: .12rem; }
+    .boxplot-axis, .boxplot-row { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr) minmax(6rem, auto); align-items: center; gap: .65rem; min-width: 0; }
+    .boxplot-axis { color: var(--axis); font-size: .62rem; }
+    .boxplot-axis-scale { display: flex; justify-content: space-between; grid-column: 2; }
+    .boxplot-legend-outlier { display: inline-block; width: .62rem; height: .62rem; border: 1px solid var(--axis); border-radius: 50%; background: var(--surface); }
+    .boxplot-row { min-height: 2rem; }
+    .boxplot-name { min-width: 0; color: var(--city); font-size: .72rem; line-height: 1.2; overflow-wrap: anywhere; }
+    .boxplot-svg { display: block; width: 100%; min-width: 0; height: 1.65rem; overflow: visible; }
+    .boxplot-whisker, .boxplot-cap { stroke: var(--axis); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+    .boxplot-box { fill: var(--track-blue); stroke: var(--primary-blue); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+    .boxplot-box.slowest { fill: var(--highlight-high); fill-opacity: .55; stroke: var(--highlight-high); }
+    .boxplot-box.fastest { fill: var(--highlight-low); fill-opacity: .65; stroke: var(--highlight-low); }
+    .boxplot-median { stroke: var(--primary-blue); stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+    .boxplot-outlier { fill: var(--surface); stroke: var(--axis); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .boxplot-value { color: var(--ink); font-size: .68rem; font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; white-space: nowrap; }
     .tax-row { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(5rem, 1fr) minmax(4.2rem, auto); align-items: center; gap: .65rem; min-height: 1.8rem; }
     .tax-bar { display: block; height: 100%; border-radius: inherit; background: var(--primary-blue); }
     .tax-row.highest .tax-bar { background: var(--highlight-high); }
@@ -183,7 +200,7 @@
     .range-control { display: grid; gap: .2rem; min-width: 0; font-weight: 500; }
     .range-control span { color: var(--muted); font-size: .68rem; }
     .filter-help { grid-column: 1 / -1; margin: -.45rem 0 0; color: var(--muted); font-size: .7rem; }
-    .metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+    .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
     .metric-card { display: grid; gap: .15rem; padding: .9rem 1rem; border-radius: .7rem; background: var(--track-blue); }
     .metric-label { color: var(--muted); font-size: .75rem; }
     .metric-value { color: var(--ink); font-size: clamp(1.35rem, 3vw, 2rem); font-variant-numeric: tabular-nums; font-weight: 750; }
@@ -194,10 +211,12 @@
     .city-map { display: block; width: 100%; height: auto; max-height: 25rem; }
     .map-grid { fill: none; stroke: var(--line); stroke-dasharray: 2 5; stroke-width: 1; }
     .map-land { fill: var(--track); stroke: var(--axis); stroke-width: 1.3; }
-    .map-dot { fill: var(--primary-blue); stroke: #fff; stroke-width: 2; cursor: pointer; }
+    .state-shape { fill: var(--track); stroke: var(--axis); stroke-width: .75; vector-effect: non-scaling-stroke; }
+    .map-leader { stroke: var(--axis); stroke-width: .8; vector-effect: non-scaling-stroke; }
+    .map-dot { fill: var(--primary-blue); stroke: var(--surface); stroke-width: 2; cursor: pointer; vector-effect: non-scaling-stroke; }
     .map-dot:hover, .map-dot:focus, .map-dot.selected { fill: var(--highlight-high); stroke-width: 3; outline: none; }
     .map-dot.dimmed { opacity: .25; }
-    .map-label { fill: var(--city); font: 11px system-ui, sans-serif; pointer-events: none; }
+    .map-label { fill: var(--city); font: 12px system-ui, sans-serif; font-weight: 650; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
     .compare-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-bottom: .7rem; }
     .compare-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
     .compare-card { min-width: 0; padding: .75rem; border-radius: .55rem; background: var(--track); }
@@ -213,8 +232,13 @@
     .sort-button { min-height: auto; padding: .2rem .1rem; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: left; }
     .pager { display: flex; gap: .5rem; align-items: center; }
     .pager button:disabled { opacity: .45; cursor: default; }
-    .methods-list { display: grid; gap: .45rem; margin: .75rem 0 0; padding-left: 1.25rem; color: var(--body); }
-    .methods-list li { padding-left: .15rem; }
+    .methods-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin-top: 1rem; }
+    .methods-lead { max-width: 65rem; margin: .7rem 0 0; color: var(--muted); }
+    .methods-card { min-width: 0; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--track-blue); }
+    .methods-card h3 { margin: 0 0 .3rem; color: var(--city); font-size: .82rem; }
+    .methods-card p { margin: 0; color: var(--body); font-size: .78rem; }
+    .citation { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
+    .citation p { margin: .3rem 0; }
     .rank-mobile-list { display: none; }
     .rank-mobile-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .4rem; align-items: center; padding: .35rem 0; border-bottom: 1px solid var(--line); font-size: .7rem; }
     .rank-mobile-name { min-width: 0; color: var(--city); overflow-wrap: anywhere; }
@@ -245,6 +269,13 @@
       .tax-row { grid-template-columns: minmax(5rem, 6.3rem) minmax(1.25rem, 1fr) minmax(3rem, auto); gap: .25rem; }
       .dom-row .city-name, .tax-row .city-name { font-size: .64rem; }
       .dom-row .city-value, .tax-row .city-value { font-size: .64rem; }
+      .boxplot-axis, .boxplot-row { grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .5rem; }
+      .boxplot-axis-scale { grid-column: 1 / -1; }
+      .boxplot-axis > span { display: none; }
+      .boxplot-row { padding: .24rem 0; border-bottom: 1px solid var(--line); }
+      .boxplot-name { font-size: .68rem; }
+      .boxplot-svg { grid-column: 1 / -1; height: 1.3rem; }
+      .boxplot-value { font-size: .62rem; }
       .axis.dom-axis, .axis.tax-axis { margin-left: 5.25rem; margin-right: 3.5rem; }
       .control-label input, .control-label select { width: min(11rem, 42vw); }
       .interactive-labels, .interactive-row { grid-template-columns: minmax(5rem, 6.3rem) minmax(1.2rem, 1fr) minmax(4.4rem, auto) minmax(3rem, auto); gap: .25rem; }
@@ -263,6 +294,8 @@
       .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .explorer-grid { grid-template-columns: minmax(0, 1fr); }
       .metric-grid { gap: .45rem; }
+      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .methods-grid { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
       .metric-card { padding: .7rem; }
       .metric-value { font-size: 1.25rem; }
       .compare-cards { gap: .4rem; }
@@ -289,18 +322,18 @@
   <main>
     <div class="masthead">
       <div>
-        <p class="eyebrow">College-town housing · 35,442 recorded sales</p>
-        <h1>What homes sold for across college towns</h1>
+        <p class="eyebrow">College-town home sales · 35,442 completed sales</p>
+        <h1>Homes, prices, and market pace in college towns</h1>
       </div>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Use dark mode</button>
     </div>
-    <p class="intro">A city-by-city look at sale prices in the college-town dataset. Prices are calculated from the original sales rows and rounded to whole dollars.</p>
+    <p class="intro">Explore sale prices and listing timelines across 18 cities near 11 university campuses. The report combines fixed, full-dataset answers with filters for examining valid-price sales by place, year, home size, and features.</p>
 
     <section class="question explorer" id="explorer" aria-labelledby="explorer-title" aria-busy="true">
       <div>
         <p class="question-tag">Explore the data</p>
         <h2 id="explorer-title">Filter and compare sales</h2>
-        <p class="explorer-intro">Filters apply to valid sale prices ($10,000–$5,000,000, inclusive). Select a city on the map to filter the results, or copy the page address to share your current view.</p>
+        <p class="explorer-intro">Choose a campus area or city, narrow the homes and dates, and compare the updated summaries. Select a labeled city on the map to filter the results, or copy the page address to share your view.</p>
       </div>
       <div class="filter-grid" aria-label="Sale filters">
         <label class="filter-field">Campus area<select id="filter-campus"><option value="">All campus areas</option></select></label>
@@ -323,17 +356,19 @@
       <div class="metric-grid" aria-live="polite">
         <div class="metric-card"><span class="metric-label">Matching sales</span><output class="metric-value" id="matching-count">—</output></div>
         <div class="metric-card"><span class="metric-label">Median sale price</span><output class="metric-value" id="matching-median">—</output></div>
+        <div class="metric-card"><span class="metric-label">Median days on market</span><output class="metric-value" id="matching-dom">—</output></div>
+        <div class="metric-card"><span class="metric-label">Rows with both dates</span><output class="metric-value" id="matching-dom-count">—</output></div>
       </div>
 
       <div class="explorer-grid">
         <section class="dashboard-panel" aria-labelledby="map-title">
-          <h3 id="map-title">City locations</h3>
-          <p class="panel-help">Each marker uses the median latitude and longitude of that city's sales. Select a marker to filter by city.</p>
+          <h3 id="map-title">Cities across the United States</h3>
+          <p class="panel-help">State boundaries provide context. Each labeled point is positioned at its city's median sale latitude and longitude; select a point to filter by city.</p>
           <div id="city-map" aria-label="Map of city locations"></div>
         </section>
         <section class="dashboard-panel" aria-labelledby="compare-title">
           <h3 id="compare-title">Compare two cities</h3>
-          <p class="panel-help">Comparison keeps the other filters and reports each city's valid-price median and sales count.</p>
+          <p class="panel-help">Compare each city's median price, median days on market, and sale count within the selected filters. Days on market uses only rows with both dates.</p>
           <div class="compare-controls">
             <label class="filter-field">City A<select id="compare-city-a"></select></label>
             <label class="filter-field">City B<select id="compare-city-b"></select></label>
@@ -374,24 +409,28 @@
 
     <section class="question" id="data-methods" aria-labelledby="methods-title">
       <p class="question-tag">Data and methods</p>
-      <h2 id="methods-title">Rules, missing values, and source</h2>
-      <ul class="methods-list">
-        <li>Price-based results use sale prices from $10,000 to $5,000,000, inclusive. Visitor price ranges are also inclusive and stay within this valid-price scope.</li>
-        <li>Days on market is contract_date minus list_date in days; a sale is included only when both dates are present. Blank dates are missing, not zero. Sale year and month come from sale_date.</li>
-        <li>Blank home-feature values are Unknown. Rows are keyed by listing_id; repeated street addresses are kept as separate sales. Other blank values are not treated as zero.</li>
-        <li>City map markers use the median latitude and longitude of the city's sale rows; these are city locations, not campus coordinates. Miles to campus are straight-line distances.</li>
-        <li>Source: College-town home sales dataset, version 1.0 (2026), collected March 2026. University of Illinois-Deloitte Foundation Center for Business Emerging Technologies.</li>
-      </ul>
+      <h2 id="methods-title">How to read these results</h2>
+      <p class="methods-lead">The questions below use the same source rows but apply different scopes where the question calls for them. Values are calculated from the data in the browser; charts and answers state the relevant filters and exclusions.</p>
+      <div class="methods-grid">
+        <article class="methods-card"><h3>Prices and yearly scope</h3><p>Price-based answers use sale prices from $10,000 to $5,000,000, inclusive, unless a question explicitly uses all rows. Visitor-entered price bounds include their endpoints and remain inside that valid-price scope. Sale year and month come from <code>sale_date</code>.</p></article>
+        <article class="methods-card"><h3>Days on market and missing values</h3><p>Days on market is <code>contract_date</code> minus <code>list_date</code> in days. Only rows with both dates contribute; blank dates are missing, not zero. Blank garage, basement, or fireplace values are labeled Unknown. Other missing measurements are omitted when that measurement is needed.</p></article>
+        <article class="methods-card"><h3>Rows and locations</h3><p><code>listing_id</code> identifies each sale. Repeated street addresses are kept as separate rows. Campus assignment follows the dataset's nearest-campus field; map points use each city's median sale latitude and longitude. Miles to campus are straight-line distances.</p></article>
+        <article class="methods-card"><h3>Summaries and rounding</h3><p>Medians are used unless a question asks for a mean. Ties are reported together. Prices are rounded to whole dollars; other displayed measures are rounded to one decimal place. Box plots show the median, quartiles, whiskers, and outliers.</p></article>
+      </div>
+      <div class="citation">
+        <p><strong>Dataset:</strong> <cite>College-town home sales dataset, version 1.0 (2026).</cite> University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Collected March 2026 from public property listings. <a href="data/college_town_home_sales.csv">Download the source CSV.</a> The source values are not independently verified against county records.</p>
+        <p><strong>Map boundaries:</strong> <a href="https://github.com/topojson/us-atlas">us-atlas v3</a>, states-10m geometry derived from U.S. Census Bureau cartographic boundaries.</p>
+      </div>
     </section>
   </main>
   <footer>
-    <p>Source: College-town home sales dataset, version 1.0 (2026), collected March 2026. The row key is listing_id; repeated street addresses are kept.</p>
-    <p>Q1, Q4, Q6, Q7, Q8 and Q10 use valid sale prices ($10,000–$5,000,000, inclusive). Q2 and Q3's all-rows ranking include prices outside that range. Q4 and Q9 use sale_date; Q5 and Q8 use rows with both list_date and contract_date. Q9 counts all dated sales regardless of price.</p>
+    <p>College-town home sales dataset, version 1.0 (2026). Questions use the scopes and missing-value rules described above.</p>
   </footer>
   <script>
     const report = document.querySelector("#report");
     const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
     const oneDecimal = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const wholeNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
     function formatPrice(value) {
       return dollars.format(Math.round(value));
@@ -583,7 +622,7 @@
       applyTheme();
     }
 
-    function setupExplorer(sales, cities) {
+    function setupExplorer(sales, cities, stateMapText) {
       const controls = {
         campus: document.querySelector("#filter-campus"),
         city: document.querySelector("#filter-city"),
@@ -605,6 +644,8 @@
       const cityMap = document.querySelector("#city-map");
       const countOutput = document.querySelector("#matching-count");
       const medianOutput = document.querySelector("#matching-median");
+      const medianDaysOutput = document.querySelector("#matching-dom");
+      const medianDaysCountOutput = document.querySelector("#matching-dom-count");
       const tableBody = document.querySelector("#results-body");
       const tableStatus = document.querySelector("#table-status");
       const pageStatus = document.querySelector("#page-status");
@@ -690,53 +731,66 @@
       controls.maxMilesRange.value = controls.maxMiles.value;
 
       const svgNS = "http://www.w3.org/2000/svg";
-      const mapWidth = 760;
-      const mapHeight = 450;
-      const project = (longitude, latitude) => ({
-        x: 24 + (longitude + 126) / 61 * 710,
-        y: 20 + (50 - latitude) / 27 * 408,
-      });
-      const outlineCoordinates = [
-        [-124.7, 48.5], [-123.2, 42.0], [-124.3, 40.0], [-122.5, 37.0], [-120.0, 34.8], [-117.1, 32.5],
-        [-114.7, 32.7], [-111.0, 31.3], [-109.0, 31.3], [-106.5, 31.8], [-103.0, 29.0], [-100.0, 29.0],
-        [-97.0, 26.0], [-96.0, 28.0], [-94.5, 29.0], [-91.0, 29.0], [-89.0, 30.2], [-86.5, 30.3],
-        [-84.8, 30.0], [-82.8, 27.8], [-80.0, 25.2], [-80.0, 28.5], [-81.2, 30.8], [-80.5, 32.2],
-        [-78.5, 34.5], [-77.0, 35.5], [-75.5, 37.0], [-75.0, 39.0], [-74.0, 40.5], [-72.0, 41.5],
-        [-70.0, 43.0], [-69.0, 45.0], [-71.0, 45.0], [-73.0, 45.0], [-75.0, 44.0], [-78.0, 43.5],
-        [-80.0, 42.0], [-82.5, 42.0], [-84.8, 41.7], [-86.5, 43.0], [-88.0, 46.0], [-90.0, 46.0],
-        [-92.0, 46.8], [-94.8, 49.0], [-102.0, 49.0], [-110.0, 49.0], [-117.0, 49.0], [-124.7, 48.5],
-      ];
+      const mapWidth = 800;
+      const mapHeight = 470;
+      const radians = Math.PI / 180;
+      const p1 = 29.5 * radians;
+      const p2 = 45.5 * radians;
+      const p0 = 37.5 * radians;
+      const n = (Math.sin(p1) + Math.sin(p2)) / 2;
+      const c = Math.cos(p1) ** 2 + 2 * n * Math.sin(p1);
+      const rho0 = Math.sqrt(c - 2 * n * Math.sin(p0)) / n;
+      const project = (longitude, latitude) => {
+        const phi = latitude * radians;
+        const lambda = (longitude + 96) * radians;
+        const rho = Math.sqrt(c - 2 * n * Math.sin(phi)) / n;
+        const x = rho * Math.sin(n * lambda);
+        const y = rho0 - rho * Math.cos(n * lambda);
+        return { x: 125 + (x + 0.3689) * 900, y: 20 + (0.2459 - y) * 900 };
+      };
       const mapSvg = document.createElementNS(svgNS, "svg");
       mapSvg.classList.add("city-map");
       mapSvg.setAttribute("viewBox", `0 0 ${mapWidth} ${mapHeight}`);
       mapSvg.setAttribute("role", "group");
-      mapSvg.setAttribute("aria-label", "Select a city using its median sale latitude and longitude");
-      [30, 40, 50].forEach((latitude) => {
-        const start = project(-125, latitude);
-        const end = project(-66, latitude);
-        const line = document.createElementNS(svgNS, "line");
-        line.classList.add("map-grid");
-        line.setAttribute("x1", String(start.x));
-        line.setAttribute("y1", String(start.y));
-        line.setAttribute("x2", String(end.x));
-        line.setAttribute("y2", String(end.y));
-        mapSvg.append(line);
-      });
-      const outline = document.createElementNS(svgNS, "path");
-      outline.classList.add("map-land");
-      outline.setAttribute("d", `${outlineCoordinates.map((coordinate, index) => {
-        const point = project(coordinate[0], coordinate[1]);
-        return `${index === 0 ? "M" : "L"}${point.x.toFixed(1)},${point.y.toFixed(1)}`;
-      }).join(" ")} Z`);
-      mapSvg.append(outline);
+      mapSvg.setAttribute("aria-label", "United States state map with selectable cities placed at median sale coordinates");
+      if (stateMapText) {
+        const stateDocument = new DOMParser().parseFromString(stateMapText, "image/svg+xml");
+        stateDocument.querySelectorAll("path.state-shape").forEach((path) => mapSvg.append(document.importNode(path, true)));
+      }
+      const labelOffsets = {
+        "Gainesville": { dx: 10, dy: -9 },
+        "Newberry": { dx: -10, dy: 23, anchor: "end" },
+        "Lafayette": { dx: -9, dy: -14, anchor: "end" },
+        "West Lafayette": { dx: 10, dy: 20 },
+        "Madison": { dx: -8, dy: -13, anchor: "end" },
+        "Middleton": { dx: 10, dy: 18 },
+        "Champaign": { dx: -9, dy: -15, anchor: "end" },
+        "Savoy": { dx: 12, dy: 3 },
+        "Urbana": { dx: 12, dy: 21 },
+        "Carrboro": { dx: -9, dy: -17, anchor: "end" },
+        "Chapel Hill": { dx: 10, dy: 0 },
+        "Pittsboro": { dx: 10, dy: 20 },
+      };
+      const mapUnitsPerScreenPixel = mapWidth / Math.max(1, cityMap.clientWidth);
       const mapMarkers = new Map();
+      const mapLabels = [];
       cities.filter((city) => city.latitude !== null && city.longitude !== null).forEach((city) => {
         const point = project(city.longitude, city.latitude);
+        const offset = labelOffsets[city.city] ?? { dx: 9, dy: -9 };
+        const labelX = point.x + offset.dx * mapUnitsPerScreenPixel;
+        const labelY = point.y + offset.dy * mapUnitsPerScreenPixel;
+        const leader = document.createElementNS(svgNS, "line");
+        leader.classList.add("map-leader");
+        leader.setAttribute("x1", String(point.x));
+        leader.setAttribute("y1", String(point.y));
+        leader.setAttribute("x2", String(labelX));
+        leader.setAttribute("y2", String(labelY));
+        mapSvg.append(leader);
         const marker = document.createElementNS(svgNS, "circle");
         marker.classList.add("map-dot");
         marker.setAttribute("cx", String(point.x));
         marker.setAttribute("cy", String(point.y));
-        marker.setAttribute("r", "7");
+        marker.setAttribute("r", String(5.5 * mapUnitsPerScreenPixel));
         marker.setAttribute("tabindex", "0");
         marker.setAttribute("role", "button");
         marker.setAttribute("aria-label", `Filter by ${city.city}, ${city.state}`);
@@ -757,7 +811,17 @@
         });
         mapMarkers.set(city.city, marker);
         mapSvg.append(marker);
+        const label = document.createElementNS(svgNS, "text");
+        label.classList.add("map-label");
+        label.setAttribute("x", String(labelX));
+        label.setAttribute("y", String(labelY));
+        label.setAttribute("font-size", String(12 * mapUnitsPerScreenPixel));
+        label.setAttribute("text-anchor", offset.anchor ?? "start");
+        label.textContent = `${city.city}, ${city.state}`;
+        label.setAttribute("aria-hidden", "true");
+        mapLabels.push(label);
       });
+      mapLabels.forEach((label) => mapSvg.append(label));
       cityMap.replaceChildren(mapSvg);
 
       const filterKeys = {
@@ -833,6 +897,10 @@
           card.append(name);
           const stats = [
             ["Median price", rows.length ? formatPrice(median(rows.map((sale) => sale.price))) : "Not available"],
+            ["Median days on market", rows.some((sale) => sale.daysOnMarket !== null)
+              ? `${onePlace.format(median(rows.filter((sale) => sale.daysOnMarket !== null).map((sale) => sale.daysOnMarket)))} days`
+              : "Not available"],
+            ["Rows with both dates", nf.format(rows.filter((sale) => sale.daysOnMarket !== null).length)],
             ["Sales", nf.format(rows.length)],
           ];
           stats.forEach(([label, value]) => {
@@ -906,6 +974,9 @@
         const comparisonBase = filterSales(true);
         countOutput.textContent = nf.format(matching.length);
         medianOutput.textContent = matching.length ? formatPrice(median(matching.map((sale) => sale.price))) : "Not available";
+        const marketDays = matching.filter((sale) => sale.daysOnMarket !== null).map((sale) => sale.daysOnMarket);
+        medianDaysOutput.textContent = marketDays.length ? `${onePlace.format(median(marketDays))} days` : "Not available";
+        medianDaysCountOutput.textContent = nf.format(marketDays.length);
         renderComparison(comparisonBase);
         renderMapState();
         renderTable(matching);
@@ -989,7 +1060,7 @@
       const highest = Math.max(...entries.map((entry) => entry.median));
       const leaders = entries.filter((entry) => entry.median === highest);
       const leaderNames = leaders.map((entry) => `${entry.city}, ${entry.state}`).join(" and ");
-      const leaderAnswer = `Using sale prices from $10,000 through $5,000,000, inclusive, ${leaderNames} ${leaders.length === 1 ? "has" : "tie for"} the highest median sale price at ${formatPrice(highest)}.`;
+      const leaderAnswer = `${leaderNames} ${leaders.length === 1 ? "has" : "tie for"} the highest median sale price at ${formatPrice(highest)}.`;
       const chartData = [...entries].sort((a, b) => b.median - a.median || a.city.localeCompare(b.city));
       const { section, chart } = makeSection(
         "Q1",
@@ -1362,10 +1433,34 @@
     }
 
     function drawDaysOnMarketChart(campuses) {
-      const results = campuses.map((entry) => ({
-        university: entry.university,
-        medianDays: median(entry.daysOnMarket),
-      })).sort((a, b) => b.medianDays - a.medianDays || a.university.localeCompare(b.university));
+      const quantile = (sorted, p) => {
+        const position = (sorted.length - 1) * p;
+        const lower = Math.floor(position);
+        const upper = Math.min(lower + 1, sorted.length - 1);
+        return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+      };
+      const results = campuses.map((entry) => {
+        const values = [...entry.daysOnMarket].sort((a, b) => a - b);
+        const q1 = quantile(values, .25);
+        const medianDays = median(values);
+        const q3 = quantile(values, .75);
+        const spread = q3 - q1;
+        const lowerFence = q1 - 1.5 * spread;
+        const upperFence = q3 + 1.5 * spread;
+        const lowerWhisker = values.find((value) => value >= lowerFence);
+        const upperWhisker = [...values].reverse().find((value) => value <= upperFence);
+        return {
+          university: entry.university,
+          values,
+          count: values.length,
+          q1,
+          medianDays,
+          q3,
+          lowerWhisker,
+          upperWhisker,
+          outliers: values.filter((value) => value < lowerWhisker || value > upperWhisker),
+        };
+      }).sort((a, b) => b.medianDays - a.medianDays || a.university.localeCompare(b.university));
       const highest = results[0].medianDays;
       const lowest = results[results.length - 1].medianDays;
       const slowest = results.filter((entry) => entry.medianDays === highest);
@@ -1376,47 +1471,88 @@
         "Q5",
         "Which campus areas have the slowest and fastest days on market?",
         `The slowest ${slowest.length === 1 ? "campus area is" : "campus areas are"} ${slowestNames} at ${oneDecimal.format(highest)} days. The fastest ${fastest.length === 1 ? "is" : "are"} ${fastestNames} at ${oneDecimal.format(lowest)} days.`,
-        "Median days from listing to contract by campus area",
+        "Days on market distribution by campus area",
         "days-chart",
       );
       const legend = document.createElement("div");
       legend.className = "legend";
-      legend.innerHTML = '<span class="legend-item"><i class="swatch high" aria-hidden="true"></i>Green: slowest (highest median)</span><span class="legend-item"><i class="swatch low" aria-hidden="true"></i>Yellow: fastest (lowest median)</span>';
+      legend.innerHTML = '<span class="legend-item"><i class="swatch" aria-hidden="true"></i>Blue: interquartile range and median</span><span class="legend-item"><i class="swatch high" aria-hidden="true"></i>Green: slowest (highest median)</span><span class="legend-item"><i class="swatch low" aria-hidden="true"></i>Yellow: fastest (lowest median)</span><span class="legend-item"><span class="boxplot-legend-outlier" aria-hidden="true"></span>Outlier</span>';
       chart.append(legend);
-      const list = document.createElement("ol");
-      list.className = "city-list";
-      list.setAttribute("aria-label", "Campus area median days on market, slowest to fastest");
-      results.forEach((entry) => {
-        const row = document.createElement("li");
-        const marks = [];
-        if (entry.medianDays === highest) marks.push("slowest");
-        if (entry.medianDays === lowest) marks.push("fastest");
-        row.className = `dom-row ${marks.join(" ")}`;
-        const name = document.createElement("span");
-        name.className = "city-name";
-        name.textContent = entry.university;
-        const track = document.createElement("span");
-        track.className = "dom-track";
-        track.setAttribute("aria-hidden", "true");
-        const bar = document.createElement("span");
-        bar.className = "dom-bar";
-        bar.style.width = `${entry.medianDays / highest * 100}%`;
-        track.append(bar);
-        const value = document.createElement("span");
-        value.className = "city-value";
-        value.textContent = `${oneDecimal.format(entry.medianDays)} days`;
-        row.append(name, track, value);
-        list.append(row);
-      });
-      chart.append(list);
+      const plotMaximum = Math.ceil(Math.max(...results.flatMap((entry) => entry.values)) / 100) * 100;
+      const xFor = (value) => 8 + value / plotMaximum * 684;
+      const plot = document.createElement("div");
+      plot.className = "boxplot-chart";
+      plot.setAttribute("role", "group");
+      plot.setAttribute("aria-label", "Campus area days-on-market box plots, ordered by median from highest to lowest");
       const axis = document.createElement("div");
-      axis.className = "axis dom-axis";
-      axis.setAttribute("aria-hidden", "true");
-      axis.innerHTML = `<span>0 days</span><span>${oneDecimal.format(highest)} days</span>`;
-      chart.append(axis);
+      axis.className = "boxplot-axis";
+      const axisTitle = document.createElement("span");
+      axisTitle.textContent = "Campus area";
+      const axisScale = document.createElement("div");
+      axisScale.className = "boxplot-axis-scale";
+      for (let tick = 0; tick <= plotMaximum; tick += 100) {
+        const label = document.createElement("span");
+        label.textContent = String(tick);
+        axisScale.append(label);
+      }
+      const medianTitle = document.createElement("span");
+      medianTitle.textContent = "Median";
+      axis.append(axisTitle, axisScale, medianTitle);
+      plot.append(axis);
+      results.forEach((entry) => {
+        const row = document.createElement("div");
+        row.className = "boxplot-row";
+        row.setAttribute("role", "img");
+        row.setAttribute("aria-label", `${entry.university}: median ${oneDecimal.format(entry.medianDays)} days, first quartile ${oneDecimal.format(entry.q1)}, third quartile ${oneDecimal.format(entry.q3)}, ${entry.count} sales with both dates`);
+        const name = document.createElement("span");
+        name.className = "boxplot-name";
+        name.textContent = entry.university;
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.classList.add("boxplot-svg");
+        svg.setAttribute("viewBox", "0 0 700 32");
+        svg.setAttribute("role", "presentation");
+        const appendLine = (className, x1, y1, x2, y2) => {
+          const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          line.classList.add(className);
+          line.setAttribute("x1", String(x1));
+          line.setAttribute("y1", String(y1));
+          line.setAttribute("x2", String(x2));
+          line.setAttribute("y2", String(y2));
+          svg.append(line);
+        };
+        appendLine("boxplot-whisker", xFor(entry.lowerWhisker), 16, xFor(entry.upperWhisker), 16);
+        appendLine("boxplot-cap", xFor(entry.lowerWhisker), 10, xFor(entry.lowerWhisker), 22);
+        appendLine("boxplot-cap", xFor(entry.upperWhisker), 10, xFor(entry.upperWhisker), 22);
+        const box = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        const highlight = entry.medianDays === highest ? " slowest" : (entry.medianDays === lowest ? " fastest" : "");
+        box.setAttribute("class", `boxplot-box${highlight}`);
+        box.setAttribute("x", String(xFor(entry.q1)));
+        box.setAttribute("y", "7");
+        box.setAttribute("width", String(Math.max(1.5, xFor(entry.q3) - xFor(entry.q1))));
+        box.setAttribute("height", "18");
+        svg.append(box);
+        appendLine("boxplot-median", xFor(entry.medianDays), 5, xFor(entry.medianDays), 27);
+        entry.outliers.forEach((value) => {
+          const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          dot.classList.add("boxplot-outlier");
+          dot.setAttribute("cx", String(xFor(value)));
+          dot.setAttribute("cy", "16");
+          dot.setAttribute("r", "1.6");
+          svg.append(dot);
+        });
+        const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        title.textContent = `${entry.university}: ${entry.outliers.length} outliers beyond 1.5 × IQR`;
+        svg.append(title);
+        const value = document.createElement("span");
+        value.className = "boxplot-value";
+        value.textContent = `${oneDecimal.format(entry.medianDays)} days`;
+        row.append(name, svg, value);
+        plot.append(row);
+      });
+      chart.append(plot);
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = "Days on market is contract_date minus list_date; rows missing either date are excluded. Campus medians are ordered slowest to fastest.";
+      note.textContent = `Days on market is contract_date minus list_date; rows missing either date are excluded. Boxes span the first to third quartile, center lines mark medians, whiskers extend to the last values within 1.5 × IQR, and points beyond are outliers. Campus areas are ordered by median, slowest to fastest; ${wholeNumber.format(results.reduce((sum, entry) => sum + entry.count, 0))} sales with both dates are included.`;
       chart.append(note);
       return section;
     }
@@ -1946,14 +2082,19 @@
       return section;
     }
 
+    const stateMapRequest = fetch("assets/us-state-boundaries.svg")
+      .then((response) => response.ok ? response.text() : null)
+      .catch(() => null);
+
     fetch("data/college_town_home_sales.csv")
       .then((response) => {
         if (!response.ok) throw new Error("The home sales data could not be loaded.");
         return response.text();
       })
-      .then((csvText) => {
+      .then((csvText) => Promise.all([csvText, stateMapRequest]))
+      .then(([csvText, stateMapText]) => {
         const { cities, campuses, sales } = groupPrices(csvText);
-        setupExplorer(sales, cities);
+        setupExplorer(sales, cities, stateMapText);
         const q1Cities = cities.filter((entry) => entry.validCount > 0);
         report.replaceChildren(
           drawMedianChart(q1Cities),
